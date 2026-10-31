@@ -1,0 +1,140 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ------------------------------------------------------
+// ENUMS
+// ------------------------------------------------------
+
+enum Role {
+  STUDENT
+  LECTURER
+  ADMIN
+}
+
+enum ProjectCategory {
+  RESEARCH
+  COMPETITION
+}
+
+enum ProjectStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CLOSED
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWING
+  ACCEPTED
+  REJECTED
+}
+
+// ------------------------------------------------------
+// MODELS
+// ------------------------------------------------------
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  fullName    String
+  role        Role     @default(STUDENT)
+  avatarUrl   String?
+  institution String   @default("Universitas Sumatera Utara")
+  department  String?  // Contoh: Teknologi Informasi
+  bio         String?  @db.Text
+  
+  // Relasi Profil
+  studentProfile  StudentProfile?
+  lecturerProfile LecturerProfile?
+
+  // Projek / Tim yang Dibuat (Bisa Dosen/Mahasiswa)
+  postedProjects Project[] @relation("UserProjects")
+
+  // Relasi Lamaran
+  applications   Application[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model StudentProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  nim           String?
+  gpa           Float?
+  resumeUrl     String?  // Link file PDF CV di Supabase Storage
+  
+  // Hasil Parsing Gemini API
+  parsedSkills  String[] // Array skill: ["Next.js", "Python", "OpenCV"]
+  rawCvText     String?  @db.Text
+  parsedSummary String?  @db.Text
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model LecturerProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nip         String?  @unique
+  department  String?
+  institution String?
+  isVerified  Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Project {
+  id               String          @id @default(uuid())
+  title            String
+  description      String          @db.Text
+  requirements     String[]        // Skill yang dibutuhkan
+  category         ProjectCategory @default(RESEARCH) // RESEARCH atau COMPETITION
+  tags             String[]        // Tag spesifik: ["Computer Vision", "Business Plan"]
+  status           ProjectStatus   @default(OPEN)
+  maxApplicants    Int             @default(5)
+  openForBeginners Boolean         @default(false) // Fitur ramah pemula
+  
+  // Pembuat Projek (Dosen / Mahasiswa Ketua Tim)
+  authorId        String
+  author          User            @relation("UserProjects", fields: [authorId], references: [id], onDelete: Cascade)
+
+  // Daftar Pelamar
+  applications    Application[]
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model Application {
+  id          String            @id @default(uuid())
+  projectId   String
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  applicantId String
+  applicant   User              @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+
+  status      ApplicationStatus @default(PENDING)
+  coverNote   String?           @db.Text
+  
+  // AI Match Analytics (Dihitung pas 1-click apply pakai Gemini)
+  matchScore  Float?            // Contoh: 88.5 (%)
+  matchReason String?           @db.Text // Penjelasan kenapa cocok
+
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([projectId, applicantId]) // 1 Mahasiswa cuma bisa melamar 1x per projek
+}
