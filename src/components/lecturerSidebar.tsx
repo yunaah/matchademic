@@ -1,0 +1,70 @@
+"use client"
+
+import React from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { 
+  GraduationCap, 
+  LayoutDashboard, 
+  Users 
+} from "lucide-react"
+
+export function LecturerSidebar() {
+  const pathname = usePathname()
+
+  const navItems = [
+    { label: "Dashboard", href: "/lecturer/dashboard", icon: LayoutDashboard },
+    { label: "Seleksi Asisten", href: "/lecturer/applicants", icon: Users },
+  ]
+
+  return (
+    <aside className="w-64 bg-white border-r border-slate-200 hidden md:flex flex-col justify-between p-5 h-screen sticky top-0">
+      <div className="space-y-8">
+        {/* Logo MatchAdemic */}
+        <div className="flex items-center gap-3 px-2">
+          <div className="w-10 h-10 rounded-xl bg-[#7C9A82] flex items-center justify-center text-white shadow-md shadow-[#7C9A82]/20">
+            <GraduationCap className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="font-bold text-lg tracking-tight text-slate-900 leading-none">MatchAdemic</h2>
+            <span className="text-[10px] text-[#7C9A82] font-semibold tracking-wider uppercase">Portal Dosen</span>
+          </div>
+        </div>
+
+        {/* Nav Items */}
+        <nav className="space-y-1.5">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const isActive = pathname === item.href
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                  isActive
+                    ? "bg-[#7C9A82]/10 text-[#5F7A65] font-semibold"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${isActive ? "text-[#5F7A65]" : "text-slate-500"}`} />
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
+      </div>
+
+      {/* Profile Card Bottom (Dosen) */}
+      <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center gap-3">
+        <div className="w-9 h-9 rounded-full bg-[#5F7A65] text-white flex items-center justify-center font-bold text-sm">
+          AS
+        </div>
+        <div className="flex-1 overflow-hidden">
+          <p className="text-xs font-semibold text-slate-900 truncate">Dr. Aris Setyawan, M.Kom.</p>
+          <p className="text-[10px] text-slate-500 truncate">Dosen Teknologi Informasi</p>
+        </div>
+      </div>
+    </aside>
+  )
+}
