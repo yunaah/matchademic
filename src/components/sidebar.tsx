@@ -21,8 +21,8 @@ export function Sidebar() {
     { label: "Daftar Riset", href: "/student/research", icon: BookOpen },
     { label: "Daftar Lomba", href: "/student/competitions", icon: Trophy },
     { label: "Lamaran Saya", href: "/student/applications", icon: Briefcase },
-    { label: "AI Match Matcher", href: "/student/ai-matcher", icon: Sparkles },
     { label: "Daftar Talenta", href: "/student/talents", icon: Users },
+    { label: "AI Match Matcher", href: "/student/ai-matcher", icon: Sparkles },
   ]
 
   return (

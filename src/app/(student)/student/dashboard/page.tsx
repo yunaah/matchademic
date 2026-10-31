@@ -200,7 +200,7 @@ export default async function DashboardPage() {
 
                   <CardFooter className="pt-3 border-t border-slate-100 bg-slate-50/50">
                     <Button className="w-full bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-medium rounded-lg gap-1.5 shadow-sm shadow-[#5F7A65]/20">
-                      Lamar Riset (1-Click) <ArrowUpRight className="w-3.5 h-3.5" />
+                      Lamar Riset <ArrowUpRight className="w-3.5 h-3.5" />
                     </Button>
                   </CardFooter>
                 </Card>
@@ -280,7 +280,7 @@ export default async function DashboardPage() {
 
                   <CardFooter className="pt-3 border-t border-slate-100 bg-slate-50/50">
                     <Button className="w-full bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-medium rounded-lg gap-1.5 shadow-sm shadow-[#5F7A65]/20">
-                      Gabung Tim (1-Click) <ArrowUpRight className="w-3.5 h-3.5" />
+                      Gabung Tim <ArrowUpRight className="w-3.5 h-3.5" />
                     </Button>
                   </CardFooter>
                 </Card>
