@@ -124,16 +124,21 @@ export default async function LecturerDashboardPage() {
             </div>
           </div>
 
-          {/* STAT 3: Asisten Diterima */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-4">
-            <div className="w-12 h-12 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 border border-emerald-200/50">
-              <CheckCircle2 className="w-6 h-6" />
+          {/* STAT 3: Asisten Diterima (Bisa Diklik) */}
+            <Link href="/lecturer/applicants?status=ACCEPTED" className="block transition-transform hover:scale-[1.01]">
+            <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between hover:border-emerald-500/50 hover:shadow-md transition-all cursor-pointer">
+                <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 border border-emerald-200/50">
+                    <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div>
+                    <p className="text-xs font-medium text-slate-500">Asisten Diterima</p>
+                    <p className="text-xl font-bold text-emerald-600 mt-0.5">{totalAccepted} Mahasiswa</p>
+                </div>
+                </div>
+                <ArrowUpRight className="w-4 h-4 text-emerald-600" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Asisten Diterima</p>
-              <p className="text-xl font-bold text-emerald-600 mt-0.5">{totalAccepted} Mahasiswa</p>
-            </div>
-          </div>
+            </Link>
         </div>
 
         {/* DAFTAR LOWONGAN RISET DOSEN */}
@@ -143,6 +148,7 @@ export default async function LecturerDashboardPage() {
               <h2 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-[#5F7A65]" /> Daftar Lowongan Riset Anda
               </h2>
+              <p className="text-xs text-slate-500">Daftar lowongan riset terbaru Anda.</p>
             </div>
 
             <Link href="/lecturer/create-research">

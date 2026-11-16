@@ -13,7 +13,11 @@ import {
   Clock 
 } from "lucide-react"
 
-export default async function LecturerApplicantsPage() {
+interface Props {
+  searchParams: { status?: string }
+}
+
+export default async function LecturerApplicantsPage({ searchParams }: Props) {
   // Ambil user dosen yang sedang login (Dr. Aris Setyawan)
   const currentLecturer = await db.user.findFirst({
     where: { 
@@ -24,6 +28,9 @@ export default async function LecturerApplicantsPage() {
   if (!currentLecturer) {
     return <div className="p-8 text-center text-slate-500">Data dosen tidak ditemukan.</div>
   }
+
+  // Filter lamaran berdasarkan query URL (jika status=ACCEPTED, tampilkan yang ACCEPTED saja)
+  const applicationFilter = searchParams.status ? { status: searchParams.status } : {}
 
   // Ambil riset dosen beserta mahasiswa yang melamar
   const myResearchProjects = await db.project.findMany({

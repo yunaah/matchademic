@@ -1,17 +1,29 @@
 import React from "react"
-import { Sidebar } from "@/components/sidebar"
+import { redirect } from "next/navigation"
+import { Sidebar } from "@/components/sidebar" // sesuaikan path import Sidebar kamu
+import { getCurrentUser } from "@/lib/auth"
 
-export default function StudentLayout({
+export default async function StudentLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const user = await getCurrentUser()
+
+  if (!user) {
+    redirect("/login")
+  }
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 font-sans">
-      <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        {children}
-      </div>
+    <div className="flex min-h-screen bg-slate-50/50">
+      <Sidebar
+        user={{
+          fullName: user.fullName,
+          department: user.department,
+          institution: user.institution,
+        }}
+      />
+      <main className="flex-1 overflow-y-auto">{children}</main>
     </div>
   )
 }

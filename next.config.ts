@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "10mb", // Izinkan upload PDF CV hingga 10MB
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
