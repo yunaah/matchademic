@@ -1,26 +1,138 @@
 import React from "react"
+import Link from "next/link"
+import { redirect } from "next/navigation"
+import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
+import { getCurrentUser } from "@/lib/auth"
+import { recordRecentProjectView } from "@/lib/recent-views"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Sparkles, BookOpen, Trophy, ArrowUpRight, CheckCircle2, Wand2, Lightbulb, UserCheck } from "lucide-react"
+import {
+  Sparkles,
+  BookOpen,
+  Trophy,
+  ArrowUpRight,
+  CheckCircle2,
+  Wand2,
+  Lightbulb,
+  UserCheck,
+  FileWarning,
+  Upload,
+} from "lucide-react"
 
-export default async function AIMatcherPage() {
-  // Simulasi user mahasiswa yang sedang login (Rian Pratama)
-  const currentUser = await db.user.findFirst({
-    where: { email: "rian.pratama@student.ac.id" },
-    include: {
-      studentProfile: true,
-    },
-  })
-
-  if (!currentUser) {
-    return <div className="p-8 text-center text-slate-500">User tidak ditemukan. Silakan jalankan seed data.</div>
+function calculateSkillMatchScore(
+  studentSkills: string[],
+  requirements: string[],
+  gpa?: number | null
+): { score: number; reason: string; matchedSkills: string[] } {
+  if (requirements.length === 0) {
+    return {
+      score: 85,
+      reason: "Profil akademik kamu memenuhi kualifikasi umum yang dibutuhkan proyek ini.",
+      matchedSkills: [],
+    }
   }
 
-  const userSkills = currentUser.studentProfile?.parsedSkills || ["Next.js", "TypeScript", "Tailwind CSS", "Figma"]
+  const normalizedStudent = studentSkills.map((s) => s.toLowerCase())
+  const matched = requirements.filter((req) =>
+    normalizedStudent.some(
+      (s) => s.includes(req.toLowerCase()) || req.toLowerCase().includes(s)
+    )
+  )
 
-  // Ambil semua projek untuk dihitung tingkat kecocokannya
+  const ratio = matched.length / requirements.length
+  const gpaBonus = gpa && gpa >= 3.5 ? 8 : gpa && gpa >= 3.0 ? 4 : 0
+  const rawScore = Math.min(98, Math.round(45 + ratio * 47 + gpaBonus))
+
+  const reason =
+    matched.length > 0
+      ? `Profil CV kamu memiliki keahlian ${matched.join(", ")} (${matched.length}/${
+          requirements.length
+        } kriteria utama)${gpa ? ` didukung IPK ${gpa.toFixed(2)}` : ""}.`
+      : `Latar belakang studi kamu berpotensi kuat untuk beradaptasi dengan kebutuhan proyek ini${
+          gpa ? ` didukung rekam jejak akademik IPK ${gpa.toFixed(2)}` : ""
+        }.`
+
+  return { score: rawScore, reason, matchedSkills: matched }
+}
+
+export default async function AIMatcherPage() {
+  const currentUser = await getCurrentUser()
+  if (!currentUser || currentUser.role !== "STUDENT") {
+    redirect("/login")
+  }
+
+  // Server Action: Lamar Riset / Gabung Tim langsung dari hasil AI Matcher
+  async function applyFromMatcherAction(formData: FormData) {
+    "use server"
+
+    const user = await getCurrentUser()
+    if (!user) redirect("/login")
+
+    if (!user.studentProfile?.resumeUrl) {
+      redirect("/student/profile?reason=cv_required")
+    }
+
+    const projectId = formData.get("projectId") as string
+    if (!projectId) return
+
+    await recordRecentProjectView(projectId)
+
+    const existingApp = await db.application.findFirst({
+      where: {
+        projectId,
+        applicantId: user.id,
+      },
+    })
+    if (existingApp) return
+
+    const project = await db.project.findUnique({
+      where: { id: projectId },
+      include: {
+        applications: {
+          where: { status: "ACCEPTED" },
+        },
+      },
+    })
+
+    if (!project || project.authorId === user.id || project.status === "CLOSED") return
+    if (project.applications.length >= project.maxApplicants) return
+
+    const studentSkills = user.studentProfile?.parsedSkills || []
+    const studentGpa = user.studentProfile?.gpa || null
+    const { score, reason } = calculateSkillMatchScore(
+      studentSkills,
+      project.requirements,
+      studentGpa
+    )
+
+    await db.application.create({
+      data: {
+        projectId,
+        applicantId: user.id,
+        status: "PENDING",
+        matchScore: score,
+        matchReason: reason,
+      },
+    })
+
+    revalidatePath("/student/ai-matcher")
+    revalidatePath(`/student/projects/${projectId}`)
+    revalidatePath("/student/dashboard")
+    revalidatePath("/student/research")
+    revalidatePath("/student/competitions")
+    revalidatePath("/student/applications")
+  }
+
+  const hasCv = Boolean(currentUser.studentProfile?.resumeUrl)
+  const userSkills = currentUser.studentProfile?.parsedSkills || []
+  const userGpa = currentUser.studentProfile?.gpa || null
+
+  // Ambil semua projek terbuka (kecuali yang dibuat oleh user sendiri)
   const allProjects = await db.project.findMany({
+    where: {
+      authorId: { not: currentUser.id },
+    },
     include: {
       author: {
         select: {
@@ -28,30 +140,41 @@ export default async function AIMatcherPage() {
           institution: true,
         },
       },
-      applications: true,
+      applications: {
+        select: {
+          applicantId: true,
+          status: true,
+        },
+      },
     },
     orderBy: {
       createdAt: "desc",
     },
   })
 
-  // Simulasi kalkulasi kecocokan berbasis overlap skill
-  const matchedProjects = allProjects.map((project) => {
-    const matchedSkills = project.requirements.filter((req) =>
-      userSkills.some((skill) => skill.toLowerCase().includes(req.toLowerCase()) || req.toLowerCase().includes(skill.toLowerCase()))
-    )
+  // Hitung skor kecocokan CV user terhadap setiap lowongan
+  const matchedProjects = allProjects
+    .map((project) => {
+      const { score, reason, matchedSkills } = calculateSkillMatchScore(
+        userSkills,
+        project.requirements,
+        userGpa
+      )
+      const userApp = project.applications.find((a) => a.applicantId === currentUser.id)
+      const acceptedCount = project.applications.filter((a) => a.status === "ACCEPTED").length
+      const isFull = project.status === "CLOSED" || acceptedCount >= project.maxApplicants
 
-    // Hitung persentase skor kasar
-    let score = Math.round((matchedSkills.length / Math.max(project.requirements.length, 1)) * 100)
-    if (score === 0) score = 60 // Base score untuk eksplorasi
-    if (score > 98) score = 95
-
-    return {
-      ...project,
-      matchScore: score,
-      matchedSkills,
-    }
-  }).sort((a, b) => b.matchScore - a.matchScore)
+      return {
+        ...project,
+        matchScore: score,
+        matchReason: reason,
+        matchedSkills,
+        userApplicationStatus: userApp ? userApp.status : null,
+        acceptedCount,
+        isFull,
+      }
+    })
+    .sort((a, b) => b.matchScore - a.matchScore)
 
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-8 w-full">
@@ -74,31 +197,67 @@ export default async function AIMatcherPage() {
       <Card className="border-slate-200/90 bg-white rounded-xl shadow-sm p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#7C9A82]/15 text-[#4D6452] font-bold flex items-center justify-center text-sm">
+            <div className="w-10 h-10 rounded-full bg-[#7C9A82]/15 text-[#4D6452] font-bold flex items-center justify-center text-sm shrink-0">
               <UserCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">{currentUser.fullName}</h3>
-              <p className="text-xs text-slate-500">{currentUser.department || "Mahasiswa"} • {currentUser.institution}</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-bold text-slate-900 text-sm">{currentUser.fullName}</h3>
+                {userGpa && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                    IPK {userGpa.toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500">
+                {currentUser.department || "Mahasiswa"} • {currentUser.institution}
+              </p>
             </div>
           </div>
 
-          <Button className="bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-medium rounded-lg gap-2 shadow-sm">
-            <Wand2 className="w-3.5 h-3.5" /> Analisis Ulang CV Kamu
-          </Button>
+          <Link href="/student/profile">
+            <Button className="bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-medium rounded-lg gap-2 shadow-sm cursor-pointer">
+              {hasCv ? (
+                <>
+                  <Wand2 className="w-3.5 h-3.5" /> Perbarui &amp; Analisis Ulang CV
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3.5 h-3.5" /> Upload CV Sekarang
+                </>
+              )}
+            </Button>
+          </Link>
         </div>
 
         <div className="pt-3 border-t border-slate-100 space-y-2">
           <span className="text-xs font-semibold text-slate-500 block">
             Skill Dideteksi AI dari CV Kamu:
           </span>
-          <div className="flex flex-wrap gap-1.5">
-            {userSkills.map((skill, idx) => (
-              <span key={idx} className="text-xs font-medium bg-[#7C9A82]/10 text-[#4D6452] px-3 py-1 rounded-full border border-[#7C9A82]/20">
-                ✓ {skill}
+
+          {!hasCv ? (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+              <FileWarning className="w-4 h-4 shrink-0 text-amber-600" />
+              <span>
+                Kamu belum mengunggah CV PDF. Unggah CV di halaman Profil &amp; CV agar AI dapat mengekstrak skill dan menghitung skor kecocokan secara akurat.
               </span>
-            ))}
-          </div>
+            </div>
+          ) : userSkills.length === 0 ? (
+            <p className="text-xs text-slate-400 italic">
+              CV sudah terunggah, namun belum ada daftar skill terdeteksi. Silakan klik &ldquo;Perbarui &amp; Analisis Ulang CV&rdquo;.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {userSkills.map((skill, idx) => (
+                <span
+                  key={idx}
+                  className="text-xs font-medium bg-[#7C9A82]/10 text-[#4D6452] px-3 py-1 rounded-full border border-[#7C9A82]/20"
+                >
+                  ✓ {skill}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </Card>
 
@@ -109,73 +268,153 @@ export default async function AIMatcherPage() {
             <h2 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <Lightbulb className="w-5 h-5 text-[#5F7A65]" /> Rekomendasi Teratas Buat Kamu
             </h2>
-            <p className="text-xs text-slate-500">Diurutkan berdasarkan persentase kecocokan kualifikasi teratas.</p>
+            <p className="text-xs text-slate-500">
+              Klik kartu untuk melihat detail lengkap, atau langsung lamar dalam 1-klik ({matchedProjects.length} lowongan tersedia).
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {matchedProjects.map((project) => {
-            const isResearch = project.category === "RESEARCH"
-            return (
-              <Card key={project.id} className="border-slate-200/90 shadow-sm hover:shadow-md transition-all bg-white rounded-xl overflow-hidden flex flex-col justify-between">
-                <CardHeader className="space-y-3 pb-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#7C9A82]/15 text-[#4D6452] flex items-center gap-1">
-                      {isResearch ? <BookOpen className="w-3 h-3" /> : <Trophy className="w-3 h-3" />}
-                      {isResearch ? "Riset Dosen" : "Tim Lomba"}
-                    </span>
+        {matchedProjects.length === 0 ? (
+          <Card className="border-dashed border-2 border-slate-200 p-12 text-center bg-white rounded-2xl">
+            <p className="text-xs text-slate-500">
+              Belum ada lowongan riset atau tim lomba lain yang tersedia saat ini.
+            </p>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {matchedProjects.map((project) => {
+              const isResearch = project.category === "RESEARCH"
+              return (
+                <Card
+                  key={project.id}
+                  className="relative group border-slate-200/90 hover:border-[#5F7A65]/50 shadow-sm hover:shadow-md transition-all bg-white rounded-xl overflow-hidden flex flex-col justify-between cursor-pointer"
+                >
+                  <CardHeader className="space-y-3 pb-3">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#7C9A82]/15 text-[#4D6452] flex items-center gap-1">
+                        {isResearch ? <BookOpen className="w-3 h-3" /> : <Trophy className="w-3 h-3" />}
+                        {isResearch ? "Riset Dosen" : "Tim Lomba"}
+                      </span>
 
-                    {/* MATCH SCORE BADGE */}
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <Sparkles className="w-3 h-3 text-emerald-600" /> {project.matchScore}% Match
-                    </span>
-                  </div>
-
-                  <CardTitle className="text-base font-bold text-slate-900 leading-snug">
-                    {project.title}
-                  </CardTitle>
-
-                  <CardDescription className="text-xs text-slate-500">
-                    {isResearch ? "Dosen: " : "Ketua: "} {project.author.fullName} • <span className="text-slate-400">{project.author.institution}</span>
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-3 text-xs text-slate-600 pb-4">
-                  <p className="line-clamp-2 leading-relaxed">{project.description}</p>
-
-                  {/* ANALISIS KECOCOKAN AI */}
-                  <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
-                    <span className="font-bold text-slate-700 text-[11px] block flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#5F7A65]" /> Analisis AI Matcher:
-                    </span>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      {project.matchedSkills.length > 0
-                        ? `Profil kamu memiliki skill ${project.matchedSkills.join(", ")} yang langsung memenuhi kriteria projek ini.`
-                        : "Latar belakang studi kamu berpotensi kuat untuk beradaptasi dengan kebutuhan projek ini."}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[10px] font-semibold text-slate-400 uppercase">Skill Dicari:</span>
-                    <div className="flex flex-wrap gap-1">
-                      {project.requirements.map((req, idx) => (
-                        <span key={idx} className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                          {req}
-                        </span>
-                      ))}
+                      {/* MATCH SCORE BADGE */}
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                          project.matchScore >= 75
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                        }`}
+                      >
+                        <Sparkles className="w-3 h-3" /> {project.matchScore}% Match
+                      </span>
                     </div>
-                  </div>
-                </CardContent>
 
-                <div className="p-4 pt-0">
-                  <Button className="w-full bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-medium rounded-lg gap-1.5 shadow-sm shadow-[#5F7A65]/20">
-                    {isResearch ? "Lamar Riset" : "Gabung Tim"} <ArrowUpRight className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              </Card>
-            )
-          })}
-        </div>
+                    <CardTitle className="text-base font-bold text-slate-900 leading-snug group-hover:text-[#5F7A65] transition-colors">
+                      <Link
+                        href={`/student/projects/${project.id}`}
+                        className="after:absolute after:inset-0 focus:outline-none"
+                      >
+                        {project.title}
+                      </Link>
+                    </CardTitle>
+
+                    <CardDescription className="text-xs text-slate-500">
+                      {isResearch ? "Dosen: " : "Ketua: "} {project.author.fullName} •{" "}
+                      <span className="text-slate-400">{project.author.institution}</span>
+                    </CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="space-y-3 text-xs text-slate-600 pb-4">
+                    <p className="line-clamp-2 leading-relaxed">{project.description}</p>
+
+                    {/* ANALISIS KECOCOKAN AI */}
+                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
+                      <span className="font-bold text-slate-700 text-[11px] flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5F7A65]" /> Analisis AI Matcher:
+                      </span>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        {project.matchReason}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1 pt-1">
+                      <span className="text-[10px] font-semibold text-slate-400 uppercase">
+                        Skill Dicari ({project.acceptedCount}/{project.maxApplicants} Kuota):
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {project.requirements.map((req, idx) => {
+                          const isMatched = project.matchedSkills.includes(req)
+                          return (
+                            <span
+                              key={idx}
+                              className={`text-[10px] px-2 py-0.5 rounded font-medium ${
+                                isMatched
+                                  ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                  : "bg-slate-100 text-slate-700"
+                              }`}
+                            >
+                              {isMatched ? `✓ ${req}` : req}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </CardContent>
+
+                  <div className="p-4 pt-0 relative z-10">
+                    {project.userApplicationStatus ? (
+                      <Link href="/student/applications" className="w-full block">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full text-xs font-semibold border-emerald-200 bg-emerald-50 text-emerald-700 rounded-lg cursor-pointer"
+                        >
+                          {project.userApplicationStatus === "ACCEPTED"
+                            ? isResearch
+                              ? "✓ Diterima di Riset Ini"
+                              : "✓ Anggota Tim Terpilih"
+                            : project.userApplicationStatus === "REJECTED"
+                            ? "Lamaran Ditolak"
+                            : isResearch
+                            ? "⏳ Menunggu Review Dosen"
+                            : "⏳ Menunggu Ketua Tim"}
+                        </Button>
+                      </Link>
+                    ) : project.isFull ? (
+                      <Button
+                        type="button"
+                        disabled
+                        className="w-full bg-slate-200 text-slate-500 text-xs font-medium rounded-lg"
+                      >
+                        {isResearch ? "Kuota Terpenuhi" : "Tim Sudah Penuh"}
+                      </Button>
+                    ) : !hasCv ? (
+                      <Link href="/student/profile?reason=cv_required" className="w-full block">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg gap-1.5 cursor-pointer"
+                        >
+                          📄 Upload CV untuk Melamar
+                        </Button>
+                      </Link>
+                    ) : (
+                      <form action={applyFromMatcherAction} className="w-full">
+                        <input type="hidden" name="projectId" value={project.id} />
+                        <Button
+                          type="submit"
+                          className="w-full bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-medium rounded-lg gap-1.5 shadow-sm shadow-[#5F7A65]/20 cursor-pointer"
+                        >
+                          {isResearch ? "Lamar Riset (1-Klik)" : "Gabung Tim (1-Klik)"}{" "}
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </Button>
+                      </form>
+                    )}
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+        )}
       </div>
     </div>
   )

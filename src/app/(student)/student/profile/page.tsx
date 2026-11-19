@@ -11,14 +11,46 @@ import {
   Sparkles,
   GraduationCap,
   CheckCircle2,
+  AlertCircle,
 } from "lucide-react"
 
-export default async function StudentProfilePage() {
+function normalizeSkillKey(skill: string): string {
+  return skill
+    .toLowerCase()
+    .trim()
+    .replace(/[\.\-\_\s]+/g, "")
+}
+
+function deduplicateSkills(skills: string[]): string[] {
+  const seen = new Set<string>()
+  const unique: string[] = []
+
+  for (const raw of skills) {
+    const cleaned = raw.trim().replace(/\s+/g, " ")
+    if (!cleaned) continue
+    const key = normalizeSkillKey(cleaned)
+    if (!seen.has(key)) {
+      seen.add(key)
+      unique.push(cleaned)
+    }
+  }
+
+  return unique
+}
+
+export default async function StudentProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string }>
+}) {
   const student = await getCurrentUser()
 
   if (!student || student.role !== "STUDENT") {
     redirect("/login")
   }
+
+  const resolvedParams = await searchParams
+  const showCvAlert = resolvedParams?.reason === "cv_required"
 
   async function updateProfileAction(formData: FormData) {
     "use server"
@@ -44,12 +76,14 @@ export default async function StudentProfilePage() {
       where: { userId },
     })
 
-    let finalSkills: string[] = []
+    let parsedRawSkills: string[] = []
     try {
-      finalSkills = JSON.parse(skillsJson)
+      parsedRawSkills = JSON.parse(skillsJson)
     } catch {
-      finalSkills = existingProfile?.parsedSkills || []
+      parsedRawSkills = existingProfile?.parsedSkills || []
     }
+
+    const finalSkills = deduplicateSkills(parsedRawSkills)
 
     let resumeUrl = removeExistingCv ? null : existingProfile?.resumeUrl || null
     const parsedSummary = removeExistingCv
@@ -92,20 +126,36 @@ export default async function StudentProfilePage() {
     revalidatePath("/student", "layout")
     revalidatePath("/student/profile")
     revalidatePath("/student/dashboard")
+    revalidatePath("/student/research")
+    revalidatePath("/student/competitions")
+    revalidatePath("/student/ai-matcher")
   }
 
   const profile = student.studentProfile
+  const cleanInitialSkills = deduplicateSkills(profile?.parsedSkills || [])
 
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-8 w-full">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <User className="w-6 h-6 text-[#5F7A65]" /> Profil Akademik & CV
+          <User className="w-6 h-6 text-[#5F7A65]" /> Profil Akademik &amp; CV
         </h1>
         <p className="text-xs text-slate-500">
           Kelola data akademik, dokumen CV, dan daftar keahlian Anda.
         </p>
       </div>
+
+      {showCvAlert && !profile?.resumeUrl && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+          <div>
+            <p className="font-bold">Dokumen CV (PDF) Diperlukan Sebelum Melamar</p>
+            <p className="text-amber-800 mt-0.5">
+              Unggah file CV PDF Anda lalu klik <strong>Simpan Perubahan Profil</strong> agar dapat melamar proyek riset dosen maupun tim lomba.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* KOLOM KIRI: RINGKASAN PROFIL */}
@@ -170,8 +220,8 @@ export default async function StudentProfilePage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-1.5">
-                {profile?.parsedSkills && profile.parsedSkills.length > 0 ? (
-                  profile.parsedSkills.map((skill, idx) => (
+                {cleanInitialSkills.length > 0 ? (
+                  cleanInitialSkills.map((skill, idx) => (
                     <span
                       key={idx}
                       className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-[#7C9A82]/15 text-[#4D6452] border border-[#7C9A82]/20"
@@ -197,7 +247,7 @@ export default async function StudentProfilePage() {
         <div className="lg:col-span-2">
           <Card className="border-slate-200/90 shadow-sm bg-white rounded-xl overflow-hidden">
             <CardHeader className="bg-slate-50/50 border-b border-slate-100">
-              <CardTitle className="text-base font-bold text-slate-900">Perbarui Informasi & CV</CardTitle>
+              <CardTitle className="text-base font-bold text-slate-900">Perbarui Informasi &amp; CV</CardTitle>
               <CardDescription className="text-xs text-slate-500">
                 Ubah data diri, ekstrak CV dengan AI, dan setujui daftar keahlian Anda.
               </CardDescription>
@@ -205,7 +255,7 @@ export default async function StudentProfilePage() {
 
             <CardContent className="p-6">
               <StudentProfileForm
-                key={`${student.id}-${profile?.parsedSkills?.join(",")}-${profile?.resumeUrl}`}
+                key={`${student.id}-${cleanInitialSkills.join(",")}-${profile?.resumeUrl}`}
                 student={{
                   id: student.id,
                   fullName: student.fullName,
@@ -219,7 +269,7 @@ export default async function StudentProfilePage() {
                     ? {
                         nim: profile.nim,
                         gpa: profile.gpa,
-                        parsedSkills: profile.parsedSkills,
+                        parsedSkills: cleanInitialSkills,
                         resumeUrl: profile.resumeUrl,
                         parsedSummary: profile.parsedSummary,
                         rawCvText: profile.rawCvText,
@@ -234,4 +284,4 @@ export default async function StudentProfilePage() {
       </div>
     </div>
   )
-} 
+}

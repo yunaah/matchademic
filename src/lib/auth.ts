@@ -1,9 +1,10 @@
+import { cache } from "react"
 import { cookies } from "next/headers"
 import { db } from "@/lib/db"
 
 const SESSION_COOKIE = "matchademic_user_id"
 
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async () => {
   const cookieStore = await cookies()
   const userId = cookieStore.get(SESSION_COOKIE)?.value
 
@@ -26,7 +27,7 @@ export async function getCurrentUser() {
       lecturerProfile: true,
     },
   })
-}
+})
 
 export async function setUserSession(userId: string) {
   const cookieStore = await cookies()

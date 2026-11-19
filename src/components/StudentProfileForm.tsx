@@ -17,6 +17,30 @@ import {
   AlertCircle,
 } from "lucide-react"
 
+function normalizeSkillKey(skill: string): string {
+  return skill
+    .toLowerCase()
+    .trim()
+    .replace(/[\.\-\_\s]+/g, "")
+}
+
+function deduplicateSkills(skills: string[]): string[] {
+  const seen = new Set<string>()
+  const unique: string[] = []
+
+  for (const raw of skills) {
+    const cleaned = raw.trim().replace(/\s+/g, " ")
+    if (!cleaned) continue
+    const key = normalizeSkillKey(cleaned)
+    if (!seen.has(key)) {
+      seen.add(key)
+      unique.push(cleaned)
+    }
+  }
+
+  return unique
+}
+
 interface StudentProfileFormProps {
   student: {
     id: string
@@ -44,9 +68,12 @@ interface AiExtractionResult {
 }
 
 export function StudentProfileForm({ student, profile, action }: StudentProfileFormProps) {
-  // Daftar skill resmi yang akan disimpan ke database
-  const [skills, setSkills] = useState<string[]>(profile?.parsedSkills || [])
+  // Daftar skill resmi yang akan disimpan ke database (otomatis anti-duplikat)
+  const [skills, setSkills] = useState<string[]>(() =>
+    deduplicateSkills(profile?.parsedSkills || [])
+  )
   const [skillInput, setSkillInput] = useState("")
+  const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null)
 
   // State file CV
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -62,12 +89,26 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
 
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const isSkillAlreadyExists = (candidate: string, list: string[] = skills) => {
+    const key = normalizeSkillKey(candidate)
+    return list.some((s) => normalizeSkillKey(s) === key)
+  }
+
   const handleAddSkill = (newSkill?: string) => {
-    const target = (newSkill ?? skillInput).trim()
-    if (target && !skills.some((s) => s.toLowerCase() === target.toLowerCase())) {
-      setSkills((prev) => [...prev, target])
-      if (!newSkill) setSkillInput("")
+    const target = (newSkill ?? skillInput).trim().replace(/\s+/g, " ")
+    if (!target) return
+
+    if (isSkillAlreadyExists(target)) {
+      if (!newSkill) {
+        setDuplicateNotice(`"${target}" sudah terdaftar dalam keahlian Anda.`)
+        setSkillInput("")
+      }
+      return
     }
+
+    setSkills((prev) => [...prev, target])
+    setDuplicateNotice(null)
+    if (!newSkill) setSkillInput("")
   }
 
   const handleSkillKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -78,7 +119,8 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
   }
 
   const handleRemoveSkill = (skillToRemove: string) => {
-    setSkills(skills.filter((s) => s !== skillToRemove))
+    setSkills((prev) => prev.filter((s) => s !== skillToRemove))
+    setDuplicateNotice(null)
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,7 +173,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
       }
 
       setAiDraft({
-        skills: data.skills || [],
+        skills: deduplicateSkills(data.skills || []),
         summary: data.summary || "",
         rawExperienceText: data.rawExperienceText || "",
       })
@@ -146,18 +188,18 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
   const handleApproveSingleSkill = (skill: string) => {
     handleAddSkill(skill)
     if (aiDraft) {
+      const targetKey = normalizeSkillKey(skill)
       setAiDraft({
         ...aiDraft,
-        skills: aiDraft.skills.filter((s) => s !== skill),
+        skills: aiDraft.skills.filter((s) => normalizeSkillKey(s) !== targetKey),
       })
     }
   }
 
-  // Approve semua hasil bacaan AI (Skill + Ringkasan)
+  // Approve semua hasil bacaan AI (Skill + Ringkasan) tanpa duplikat
   const handleApproveAllAi = () => {
     if (!aiDraft) return
-    const mergedSet = new Set([...skills, ...aiDraft.skills])
-    setSkills(Array.from(mergedSet))
+    setSkills((prev) => deduplicateSkills([...prev, ...aiDraft.skills]))
     if (aiDraft.summary) setApprovedSummary(aiDraft.summary)
     if (aiDraft.rawExperienceText) setApprovedRawText(aiDraft.rawExperienceText)
     setAiDraft(null)
@@ -271,7 +313,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
       {/* BIO */}
       <div className="space-y-2">
         <label htmlFor="bio" className="text-xs font-bold text-slate-700">
-          Bio & Minat Riset / Lomba
+          Bio &amp; Minat Riset / Lomba
         </label>
         <textarea
           id="bio"
@@ -377,7 +419,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
               <div>
                 <h4 className="text-xs font-bold text-[#4D6452] flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#5F7A65]" />
-                  Hasil Deteksi AI dari CV (Tinjau & Setujui)
+                  Hasil Deteksi AI dari CV (Tinjau &amp; Setujui)
                 </h4>
                 <p className="text-[11px] text-slate-500">
                   Klik skill untuk menyetujui satuan, atau setujui semua sekaligus.
@@ -420,9 +462,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
               <div className="flex flex-wrap gap-1.5">
                 {aiDraft.skills.length > 0 ? (
                   aiDraft.skills.map((skill, idx) => {
-                    const alreadyAdded = skills.some(
-                      (s) => s.toLowerCase() === skill.toLowerCase()
-                    )
+                    const alreadyAdded = isSkillAlreadyExists(skill)
                     return (
                       <button
                         key={idx}
@@ -467,7 +507,10 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
             id="skillInput"
             type="text"
             value={skillInput}
-            onChange={(e) => setSkillInput(e.target.value)}
+            onChange={(e) => {
+              setSkillInput(e.target.value)
+              if (duplicateNotice) setDuplicateNotice(null)
+            }}
             onKeyDown={handleSkillKeyDown}
             placeholder="Ketik keahlian tambahan lalu tekan Enter"
             className="text-xs border-slate-200 focus-visible:ring-[#5F7A65]"
@@ -481,6 +524,10 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
             <Plus className="w-3.5 h-3.5" /> Tambah
           </Button>
         </div>
+
+        {duplicateNotice && (
+          <p className="text-[11px] text-amber-700 font-medium">{duplicateNotice}</p>
+        )}
 
         <div className="flex flex-wrap gap-2 p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 min-h-[52px]">
           {skills.length > 0 ? (
