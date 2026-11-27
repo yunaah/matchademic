@@ -1,107 +1,200 @@
-import React from "react"
-import { redirect } from "next/navigation"
-import { db } from "@/lib/db"
-import { setUserSession } from "@/lib/auth"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { GraduationCap, ArrowRight } from "lucide-react"
+"use client"
 
-export const dynamic = "force-dynamic"
+import React, { useState, Suspense } from "react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { MatchAdemicLogo } from "@/components/MatchAdemicLogo"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react"
 
-export default async function LoginPage() {
-  // Ambil semua akun yang tersedia di database untuk demo login cepat
-  const users = await db.user.findMany({
-    orderBy: { createdAt: "asc" },
-  })
+const ERROR_MESSAGES: Record<string, string> = {
+  google_cancelled: "Proses masuk dengan Google dibatalkan.",
+  token_failed: "Gagal memverifikasi sesi Google. Silakan coba lagi.",
+  no_email: "Akun Google Anda tidak membagikan alamat email.",
+  oauth_error: "Terjadi gangguan saat menghubungkan ke Google.",
+  missing_google_config: "Konfigurasi GOOGLE_CLIENT_ID belum diatur di server.",
+}
 
-  async function loginAsAction(formData: FormData) {
-    "use server"
-    const userId = formData.get("userId") as string
-    const role = formData.get("role") as string
+function LoginFormContent() {
+  const searchParams = useSearchParams()
+  const urlError = searchParams.get("error")
 
-    if (!userId) return
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
 
-    await setUserSession(userId)
+  const displayError =
+    formError || (urlError ? ERROR_MESSAGES[urlError] || "Gagal masuk." : null)
 
-    if (role === "ADMIN") {
-      redirect("/admin/dashboard")
-    } else if (role === "LECTURER") {
-      redirect("/lecturer/dashboard")
-    } else {
-      redirect("/student/dashboard")
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (loading) return
+    setLoading(true)
+    setFormError(null)
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        setFormError(data.error || "Email atau password salah.")
+        setLoading(false)
+        return
+      }
+
+      window.location.href = data.redirectTo
+    } catch {
+      setFormError("Terjadi kesalahan jaringan. Silakan coba lagi.")
+      setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
-        {/* LOGO */}
-        <div className="flex flex-col items-center text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-[#5F7A65] flex items-center justify-center text-white shadow-lg shadow-[#5F7A65]/20">
-            <GraduationCap className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">MatchAdemic</h1>
-          <p className="text-xs text-slate-500">Pilih akun untuk masuk ke portal riset &amp; kompetisi</p>
-        </div>
-
-        {/* DAFTAR AKUN */}
-        <Card className="border-slate-200/90 shadow-sm bg-white rounded-2xl">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-bold text-slate-900">Masuk ke Akun</CardTitle>
-            <CardDescription className="text-xs text-slate-500">
-              Klik salah satu akun di bawah untuk langsung masuk sesuai role.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {users.map((user) => {
-              const isAdmin = user.role === "ADMIN"
-              const isLecturer = user.role === "LECTURER"
-
-              return (
-                <form key={user.id} action={loginAsAction}>
-                  <input type="hidden" name="userId" value={user.id} />
-                  <input type="hidden" name="role" value={user.role} />
-                  <button
-                    type="submit"
-                    className="w-full p-3.5 rounded-xl border border-slate-200 hover:border-[#5F7A65] hover:bg-[#7C9A82]/5 transition-all flex items-center justify-between text-left group cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                          isAdmin
-                            ? "bg-indigo-100 text-indigo-800"
-                            : isLecturer
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-[#5F7A65] text-white"
-                        }`}
-                      >
-                        {user.fullName.substring(0, 2).toUpperCase()}
-                      </div>
-                      <div className="truncate">
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-slate-900 truncate">{user.fullName}</p>
-                          <span
-                            className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                              isAdmin
-                                ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                                : isLecturer
-                                ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            }`}
-                          >
-                            {isAdmin ? "Admin" : isLecturer ? "Dosen" : "Mahasiswa"}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#5F7A65] group-hover:translate-x-0.5 transition-all shrink-0" />
-                  </button>
-                </form>
-              )
-            })}
-          </CardContent>
-        </Card>
+    <div className="w-full max-w-md space-y-5">
+      <div className="flex flex-col items-center text-center space-y-2">
+        <Link href="/">
+          <MatchAdemicLogo size="lg" />
+        </Link>
+        <p className="text-xs text-slate-500">
+          Portal kolaborasi riset dosen &amp; tim kompetisi mahasiswa
+        </p>
       </div>
+
+      {displayError && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2.5 text-rose-700">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <p className="text-xs">{displayError}</p>
+        </div>
+      )}
+
+      <Card className="border-slate-200/90 shadow-sm bg-white rounded-2xl">
+        <CardHeader className="pb-3 text-center">
+          <CardTitle className="text-base font-bold text-slate-900">
+            Selamat Datang Kembali
+          </CardTitle>
+          <CardDescription className="text-xs text-slate-500">
+            Masuk menggunakan email dan password Anda, atau lanjut dengan Google.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700">
+                Alamat Email
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@email.com"
+                className="w-full h-10 px-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5F7A65]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan password Anda"
+                  className="w-full h-10 pl-3 pr-10 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5F7A65]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-10 rounded-xl bg-[#5F7A65] hover:bg-[#4D6452] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              Masuk
+            </button>
+          </form>
+
+          {/* PEMISAH OPSI GOOGLE */}
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="shrink mx-3 text-[11px] text-slate-400">
+              atau masuk cepat dengan
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+
+          <a
+            href="/api/auth/google?mode=login"
+            className="w-full h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#5F7A65] text-slate-800 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-xs transition-all"
+          >
+            <svg className="w-4 h-4" viewBox="0 0 24 24">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.05 21.2 7.24 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.02C.37 7.47 0 8.93 0 10.48s.37 3.01 1.02 4.3l4.01-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.02 6.82l4.01 3.14c.98-2.94 3.73-5.21 6.97-5.21Z"
+              />
+            </svg>
+            Masuk dengan Google
+          </a>
+
+          <div className="pt-2 border-t border-slate-100 text-center">
+            <p className="text-xs text-slate-500">
+              Belum memiliki akun di MatchAdemic?{" "}
+              <Link
+                href="/register"
+                className="font-bold text-[#5F7A65] hover:underline"
+              >
+                Daftar sekarang
+              </Link>
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4">
+      <Suspense fallback={<div className="text-xs text-slate-400">Memuat...</div>}>
+        <LoginFormContent />
+      </Suspense>
     </div>
   )
 }

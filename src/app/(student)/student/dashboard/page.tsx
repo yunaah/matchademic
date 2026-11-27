@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { getCurrentUser } from "@/lib/auth"
-import { getRecentProjectIds, recordRecentProjectView } from "@/lib/recent-views"
+import { recordRecentProjectView } from "@/lib/recent-views"
 import { DashboardClientFeed } from "@/components/DashboardClientFeed"
 
 // Hitung skor kecocokan berbasis skill & ringkasan CV
@@ -141,10 +141,8 @@ export default async function DashboardPage() {
     }
   }
 
-  // 3. Ambil Daftar Proyek Riset & Lomba Orang Lain + Prioritaskan Terakhir Dilihat User
-  const recentIds = await getRecentProjectIds()
-
-  const [allResearch, otherCompetitions] = await Promise.all([
+  // 3. Ambil Proyek Riset & Lomba Terbaru (urut berdasarkan createdAt desc)
+  const [latestResearch, latestCompetitions] = await Promise.all([
     db.project.findMany({
       where: { category: "RESEARCH" },
       include: {
@@ -172,20 +170,8 @@ export default async function DashboardPage() {
     }),
   ])
 
-  // Urutkan agar yang baru dilihat user muncul di urutan paling depan
-  const sortByRecentlyViewed = <T extends { id: string }>(items: T[]) => {
-    return [...items].sort((a, b) => {
-      const idxA = recentIds.indexOf(a.id)
-      const idxB = recentIds.indexOf(b.id)
-      if (idxA === -1 && idxB === -1) return 0
-      if (idxA === -1) return 1
-      if (idxB === -1) return -1
-      return idxA - idxB
-    })
-  }
-
-  const formatProjects = (projects: typeof allResearch) =>
-    sortByRecentlyViewed(projects).map((p) => {
+  const formatProjects = (projects: typeof latestResearch) =>
+    projects.map((p) => {
       const userApp = p.applications.find((a) => a.applicantId === user.id)
       const acceptedCount = p.applications.filter((a) => a.status === "ACCEPTED").length
       return {
@@ -213,8 +199,8 @@ export default async function DashboardPage() {
       myCompetitionsCount={myCompetitionsCount}
       pendingApplicationsCount={pendingApplicationsCount}
       cvStatus={cvStatus}
-      researchProjects={formatProjects(allResearch)}
-      competitionProjects={formatProjects(otherCompetitions)}
+      researchProjects={formatProjects(latestResearch)}
+      competitionProjects={formatProjects(latestCompetitions)}
       applyAction={applyToProjectAction}
     />
   )

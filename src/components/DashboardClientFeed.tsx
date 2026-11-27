@@ -87,36 +87,40 @@ export function DashboardClientFeed({
     return Array.from(tags)
   }, [competitionProjects])
 
-  // Filter Riset
+  // Filter Riset (dibatasi maksimal 4 item terbaru)
   const filteredResearch = useMemo(() => {
-    return researchProjects.filter((project) => {
-      const matchesTag =
-        selectedResearchTag === "ALL" || project.tags.includes(selectedResearchTag)
-      const q = searchQuery.toLowerCase().trim()
-      const matchesSearch =
-        !q ||
-        project.title.toLowerCase().includes(q) ||
-        project.author.fullName.toLowerCase().includes(q) ||
-        project.requirements.some((r) => r.toLowerCase().includes(q)) ||
-        project.tags.some((t) => t.toLowerCase().includes(q))
-      return matchesTag && matchesSearch
-    })
+    return researchProjects
+      .filter((project) => {
+        const matchesTag =
+          selectedResearchTag === "ALL" || project.tags.includes(selectedResearchTag)
+        const q = searchQuery.toLowerCase().trim()
+        const matchesSearch =
+          !q ||
+          project.title.toLowerCase().includes(q) ||
+          project.author.fullName.toLowerCase().includes(q) ||
+          project.requirements.some((r) => r.toLowerCase().includes(q)) ||
+          project.tags.some((t) => t.toLowerCase().includes(q))
+        return matchesTag && matchesSearch
+      })
+      .slice(0, 4)
   }, [researchProjects, selectedResearchTag, searchQuery])
 
-  // Filter Lomba
+  // Filter Lomba (dibatasi maksimal 4 item terbaru)
   const filteredCompetitions = useMemo(() => {
-    return competitionProjects.filter((comp) => {
-      const matchesTag = selectedCompTag === "ALL" || comp.tags.includes(selectedCompTag)
-      const matchesBeginner = !onlyBeginnerFriendly || comp.openForBeginners
-      const q = searchQuery.toLowerCase().trim()
-      const matchesSearch =
-        !q ||
-        comp.title.toLowerCase().includes(q) ||
-        comp.author.fullName.toLowerCase().includes(q) ||
-        comp.requirements.some((r) => r.toLowerCase().includes(q)) ||
-        comp.tags.some((t) => t.toLowerCase().includes(q))
-      return matchesTag && matchesBeginner && matchesSearch
-    })
+    return competitionProjects
+      .filter((comp) => {
+        const matchesTag = selectedCompTag === "ALL" || comp.tags.includes(selectedCompTag)
+        const matchesBeginner = !onlyBeginnerFriendly || comp.openForBeginners
+        const q = searchQuery.toLowerCase().trim()
+        const matchesSearch =
+          !q ||
+          comp.title.toLowerCase().includes(q) ||
+          comp.author.fullName.toLowerCase().includes(q) ||
+          comp.requirements.some((r) => r.toLowerCase().includes(q)) ||
+          comp.tags.some((t) => t.toLowerCase().includes(q))
+        return matchesTag && matchesBeginner && matchesSearch
+      })
+      .slice(0, 4)
   }, [competitionProjects, selectedCompTag, onlyBeginnerFriendly, searchQuery])
 
   return (
@@ -180,7 +184,6 @@ export function DashboardClientFeed({
 
         {/* STATS SUMMARY BAR (4 KARTU SEJAJAR) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* 1. Riset Diikuti -> Klik ke /student/applications?tab=research */}
           <Link
             href="/student/applications?tab=research"
             className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm hover:border-[#5F7A65]/50 hover:shadow-md transition-all flex items-center justify-between group"
@@ -199,7 +202,6 @@ export function DashboardClientFeed({
             <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover:text-[#5F7A65] transition-colors shrink-0" />
           </Link>
 
-          {/* 2. Lomba Kamu -> Klik masuk ke halaman Daftar Talenta (/student/talents) */}
           <Link
             href="/student/applications?tab=competition"
             className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm hover:border-[#5F7A65]/50 hover:shadow-md transition-all flex items-center justify-between group"
@@ -218,7 +220,6 @@ export function DashboardClientFeed({
             <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover:text-indigo-600 transition-colors shrink-0" />
           </Link>
 
-          {/* 3. Progress Lamaran -> Klik ke /student/applications */}
           <Link
             href="/student/applications"
             className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm hover:border-amber-400/60 hover:shadow-md transition-all flex items-center justify-between group"
@@ -239,7 +240,6 @@ export function DashboardClientFeed({
             <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover:text-amber-600 transition-colors shrink-0" />
           </Link>
 
-          {/* 4. Status CV Kamu -> Klik ke /student/profile */}
           <Link
             href="/student/profile"
             className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm hover:border-emerald-400/60 hover:shadow-md transition-all flex items-center justify-between group"
@@ -289,15 +289,15 @@ export function DashboardClientFeed({
           </Link>
         </div>
 
-        {/* SEKSI 1: PROJEK RISET TERAKHIR DILIHAT */}
+        {/* SEKSI 1: PROJEK RISET TERBARU (MAKSIMAL 4) */}
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-[#5F7A65]" /> Projek Riset Terakhir Dilihat
+                <BookOpen className="w-5 h-5 text-[#5F7A65]" /> Projek Riset Terbaru
               </h2>
               <p className="text-xs text-slate-500">
-                Daftar riset dosen yang baru saja kamu eksplorasi dan terbaru dibuka.
+                4 lowongan riset dosen terbaru yang sedang membuka pendaftaran asisten.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -315,6 +315,16 @@ export function DashboardClientFeed({
                 <Filter className="w-3.5 h-3.5" />
                 {selectedResearchTag === "ALL" ? "Filter Kategori" : selectedResearchTag}
               </Button>
+              <Link href="/student/research">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs font-semibold text-[#5F7A65] hover:text-[#4D6452] hover:bg-[#5F7A65]/10 rounded-lg gap-1 cursor-pointer"
+                >
+                  Lihat Semua <ArrowUpRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
             </div>
           </div>
 
@@ -357,7 +367,7 @@ export function DashboardClientFeed({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
               {filteredResearch.map((project) => {
                 const isFull =
                   project.status === "CLOSED" ||
@@ -365,44 +375,42 @@ export function DashboardClientFeed({
                 return (
                   <Card
                     key={project.id}
-                    className="relative group border-slate-200/90 hover:border-[#5F7A65]/50 shadow-sm hover:shadow-md transition-all bg-white rounded-xl overflow-hidden flex flex-col justify-between cursor-pointer"
+                    className="relative group border-slate-200/90 hover:border-[#5F7A65]/50 shadow-sm hover:shadow-md transition-all bg-white rounded-xl overflow-hidden flex flex-col justify-between"
                   >
-                    <CardHeader className="space-y-3 pb-3">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#7C9A82]/15 text-[#4D6452]">
+                    <CardHeader className="space-y-2.5 pb-3">
+                      <div className="flex justify-between items-center gap-1">
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#7C9A82]/15 text-[#4D6452] truncate max-w-[140px]">
                           🔬 {project.tags[0] || "Akademik"}
                         </span>
-                        <span className="text-[11px] text-slate-400 font-medium">
-                          Kuota: {project.acceptedCount}/{project.maxApplicants} Orang
+                        <span className="text-[11px] text-slate-400 font-medium shrink-0">
+                          {project.acceptedCount}/{project.maxApplicants} Orang
                         </span>
                       </div>
 
-                      <Link href={`/student/research?highlight=${project.id}`}>
-                        <CardTitle className="text-base font-bold text-slate-900 group-hover:text-[#5F7A65] transition-colors leading-snug">
-                          <Link
-                            href={`/student/projects/${project.id}`}
-                            className="after:absolute after:inset-0 focus:outline-none">
+                      <CardTitle className="text-sm font-bold text-slate-900 group-hover:text-[#5F7A65] transition-colors leading-snug line-clamp-2">
+                        <Link
+                          href={`/student/projects/${project.id}`}
+                          className="focus:outline-none"
+                        >
                           {project.title}
-                          </Link>
-                        </CardTitle>
-                      </Link>
+                        </Link>
+                      </CardTitle>
 
-                      <CardDescription className="text-xs text-slate-500 flex items-center gap-1.5 pt-1">
-                        <span className="w-2 h-2 rounded-full bg-[#7C9A82]"></span>
-                        {project.author.fullName} •{" "}
-                        <span className="text-slate-400">{project.author.institution}</span>
+                      <CardDescription className="text-xs text-slate-500 flex items-center gap-1.5 pt-0.5">
+                        <span className="w-2 h-2 rounded-full bg-[#7C9A82] shrink-0"></span>
+                        <span className="truncate">{project.author.fullName}</span>
                       </CardDescription>
                     </CardHeader>
 
-                    <CardContent className="space-y-4 text-xs text-slate-600 pb-4">
-                      <p className="line-clamp-3 leading-relaxed">{project.description}</p>
+                    <CardContent className="space-y-3 text-xs text-slate-600 pb-4">
+                      <p className="line-clamp-2 leading-relaxed">{project.description}</p>
 
                       <div className="space-y-1.5 pt-2 border-t border-slate-100">
                         <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
                           Skill Required
                         </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {project.requirements.map((req, idx) => (
+                        <div className="flex flex-wrap gap-1">
+                          {project.requirements.slice(0, 3).map((req, idx) => (
                             <span
                               key={idx}
                               className="text-[10px] font-medium bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md"
@@ -422,7 +430,7 @@ export function DashboardClientFeed({
                             variant="outline"
                             className="w-full text-xs font-semibold border-[#5F7A65]/40 bg-[#7C9A82]/10 text-[#4D6452] hover:bg-[#7C9A82]/20 rounded-lg cursor-pointer"
                           >
-                            👑 Proyek Anda ({project.totalApplicantsCount} Pelamar)
+                            👑 Proyek Anda ({project.totalApplicantsCount})
                           </Button>
                         </Link>
                       ) : project.userApplicationStatus ? (
@@ -436,7 +444,7 @@ export function DashboardClientFeed({
                               ? "✓ Diterima di Riset Ini"
                               : project.userApplicationStatus === "REJECTED"
                               ? "Lamaran Ditolak"
-                              : "⏳ Menunggu Review Dosen"}
+                              : "⏳ Menunggu Review"}
                           </Button>
                         </Link>
                       ) : isFull ? (
@@ -447,16 +455,16 @@ export function DashboardClientFeed({
                         >
                           Kuota Terpenuhi
                         </Button>
-                        ) : !hasCv ? (
-                      <Link href="/student/profile" className="w-full">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg gap-1.5 cursor-pointer"
-                        >
-                          📄 Upload CV untuk Melamar
-                        </Button>
-                      </Link>
+                      ) : !hasCv ? (
+                        <Link href="/student/profile" className="w-full">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg gap-1.5 cursor-pointer"
+                          >
+                            📄 Upload CV dulu
+                          </Button>
+                        </Link>
                       ) : (
                         <form action={applyAction} className="w-full">
                           <input type="hidden" name="projectId" value={project.id} />
@@ -464,7 +472,7 @@ export function DashboardClientFeed({
                             type="submit"
                             className="w-full bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-medium rounded-lg gap-1.5 shadow-sm shadow-[#5F7A65]/20 cursor-pointer"
                           >
-                            Lamar Riset (1-Klik) <ArrowUpRight className="w-3.5 h-3.5" />
+                            Lamar Riset <ArrowUpRight className="w-3.5 h-3.5" />
                           </Button>
                         </form>
                       )}
@@ -476,31 +484,43 @@ export function DashboardClientFeed({
           )}
         </section>
 
-        {/* SEKSI 2: LOMBA TERAKHIR DILIHAT (HANYA TIM LOMBA MILIK ORANG LAIN) */}
+        {/* SEKSI 2: LOWONGAN LOMBA TERBARU (MAKSIMAL 4) */}
         <section className="space-y-4 pt-4">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                <Trophy className="w-5 h-5 text-amber-600" /> Lomba Terakhir Dilihat
+                <Trophy className="w-5 h-5 text-amber-600" /> Lowongan Lomba Terbaru
               </h2>
               <p className="text-xs text-slate-500">
-                Daftar tim lomba mahasiswa lain yang baru saja kamu intip dan sedang membuka rekrutmen.
+                4 rekrutmen tim lomba terbaru dari mahasiswa lain yang sedang mencari anggota.
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowCompFilter(!showCompFilter)}
-              className={`border-slate-200 text-xs gap-1.5 rounded-lg cursor-pointer ${
-                showCompFilter || selectedCompTag !== "ALL" || onlyBeginnerFriendly
-                  ? "bg-amber-50 text-amber-800 border-amber-300"
-                  : "text-slate-600"
-              }`}
-            >
-              <Filter className="w-3.5 h-3.5" />
-              {selectedCompTag === "ALL" ? "Filter Kategori" : selectedCompTag}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowCompFilter(!showCompFilter)}
+                className={`border-slate-200 text-xs gap-1.5 rounded-lg cursor-pointer ${
+                  showCompFilter || selectedCompTag !== "ALL" || onlyBeginnerFriendly
+                    ? "bg-amber-50 text-amber-800 border-amber-300"
+                    : "text-slate-600"
+                }`}
+              >
+                <Filter className="w-3.5 h-3.5" />
+                {selectedCompTag === "ALL" ? "Filter Kategori" : selectedCompTag}
+              </Button>
+              <Link href="/student/competitions">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs font-semibold text-[#5F7A65] hover:text-[#4D6452] hover:bg-[#5F7A65]/10 rounded-lg gap-1 cursor-pointer"
+                >
+                  Lihat Semua <ArrowUpRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+            </div>
           </div>
 
           {/* PANEL FILTER KATEGORI LOMBA */}
@@ -554,7 +574,7 @@ export function DashboardClientFeed({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
               {filteredCompetitions.map((comp) => {
                 const isFull =
                   comp.status === "CLOSED" || comp.acceptedCount >= comp.maxApplicants
@@ -563,45 +583,44 @@ export function DashboardClientFeed({
                     key={comp.id}
                     className="border-slate-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between bg-white rounded-xl overflow-hidden group"
                   >
-                    <CardHeader className="space-y-3 pb-3">
+                    <CardHeader className="space-y-2.5 pb-3">
                       <div className="flex justify-between items-center gap-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-1 flex-wrap">
                           <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
                             🏆 {comp.tags[0] || "Business Plan"}
                           </span>
                           {comp.openForBeginners && (
                             <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                              🌱 Pemula Friendly
+                              🌱 Pemula
                             </span>
                           )}
                         </div>
                         <span className="text-[11px] text-slate-400 font-medium shrink-0">
-                          {comp.acceptedCount}/{comp.maxApplicants} Terisi
+                          {comp.acceptedCount}/{comp.maxApplicants}
                         </span>
                       </div>
 
-                      <Link href={`/student/competitions?highlight=${comp.id}`}>
-                        <CardTitle className="text-base font-bold text-slate-900 group-hover:text-[#5F7A65] transition-colors leading-snug">
+                      <Link href={`/student/projects/${comp.id}`}>
+                        <CardTitle className="text-sm font-bold text-slate-900 group-hover:text-[#5F7A65] transition-colors leading-snug line-clamp-2">
                           {comp.title}
                         </CardTitle>
                       </Link>
 
-                      <CardDescription className="text-xs text-slate-500 flex items-center gap-1.5 pt-1">
-                        <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                        Ketua: {comp.author.fullName} •{" "}
-                        <span className="text-slate-400">{comp.author.institution}</span>
+                      <CardDescription className="text-xs text-slate-500 flex items-center gap-1.5 pt-0.5">
+                        <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                        <span className="truncate">Ketua: {comp.author.fullName}</span>
                       </CardDescription>
                     </CardHeader>
 
-                    <CardContent className="space-y-4 text-xs text-slate-600 pb-4">
-                      <p className="line-clamp-3 leading-relaxed">{comp.description}</p>
+                    <CardContent className="space-y-3 text-xs text-slate-600 pb-4">
+                      <p className="line-clamp-2 leading-relaxed">{comp.description}</p>
 
                       <div className="space-y-1.5 pt-2 border-t border-slate-100">
                         <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
                           Peran & Skill Dicari
                         </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {comp.requirements.map((req, idx) => (
+                        <div className="flex flex-wrap gap-1">
+                          {comp.requirements.slice(0, 3).map((req, idx) => (
                             <span
                               key={idx}
                               className="text-[10px] font-medium bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md"
@@ -622,10 +641,10 @@ export function DashboardClientFeed({
                             className="w-full text-xs font-semibold border-emerald-200 bg-emerald-50 text-emerald-700 rounded-lg"
                           >
                             {comp.userApplicationStatus === "ACCEPTED"
-                              ? "✓ Anggota Tim Terpilih"
+                              ? "✓ Anggota Terpilih"
                               : comp.userApplicationStatus === "REJECTED"
                               ? "Lamaran Ditolak"
-                              : "⏳ Menunggu Ketua Tim"}
+                              : "⏳ Menunggu Ketua"}
                           </Button>
                         </Link>
                       ) : isFull ? (
@@ -637,15 +656,15 @@ export function DashboardClientFeed({
                           Tim Sudah Penuh
                         </Button>
                       ) : !hasCv ? (
-                      <Link href="/student/profile" className="w-full">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg gap-1.5 cursor-pointer"
-                        >
-                          📄 Upload CV untuk Melamar
-                        </Button>
-                      </Link>
+                        <Link href="/student/profile" className="w-full">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg gap-1.5 cursor-pointer"
+                          >
+                            📄 Upload CV dulu
+                          </Button>
+                        </Link>
                       ) : (
                         <form action={applyAction} className="w-full">
                           <input type="hidden" name="projectId" value={comp.id} />
@@ -653,7 +672,7 @@ export function DashboardClientFeed({
                             type="submit"
                             className="w-full bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-medium rounded-lg gap-1.5 shadow-sm shadow-[#5F7A65]/20 cursor-pointer"
                           >
-                            Gabung Tim (1-Klik) <ArrowUpRight className="w-3.5 h-3.5" />
+                            Gabung Tim <ArrowUpRight className="w-3.5 h-3.5" />
                           </Button>
                         </form>
                       )}

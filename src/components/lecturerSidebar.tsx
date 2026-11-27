@@ -2,9 +2,9 @@
 
 import React, { useState, useRef, useEffect } from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
+import { MatchAdemicIcon } from "@/components/MatchAdemicLogo"
 import {
-  GraduationCap,
   LayoutDashboard,
   Users,
   PlusCircle,
@@ -24,8 +24,8 @@ interface LecturerSidebarProps {
 
 export function LecturerSidebar({ lecturer }: LecturerSidebarProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
   const displayName = lecturer?.fullName || "Dosen Peneliti"
@@ -41,7 +41,6 @@ export function LecturerSidebar({ lecturer }: LecturerSidebarProps) {
       .map((w) => w[0]?.toUpperCase())
       .join("") || "DS"
 
-  // Tutup popover saat klik di luar area menu
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -53,14 +52,17 @@ export function LecturerSidebar({ lecturer }: LecturerSidebarProps) {
   }, [])
 
   async function handleLogout() {
+    if (loggingOut) return
+    setLoggingOut(true)
     setMenuOpen(false)
+
     try {
       await fetch("/api/auth/logout", { method: "POST" })
     } catch {
-      // Abaikan jika endpoint logout belum ada, tetap arahkan ke /login
+      // Tetap lanjutkan redirect ke /login
     }
-    router.push("/login")
-    router.refresh()
+
+    window.location.href = "/login"
   }
 
   const navItems = [
@@ -72,20 +74,20 @@ export function LecturerSidebar({ lecturer }: LecturerSidebarProps) {
   return (
     <aside className="w-64 bg-white border-r border-slate-200 hidden md:flex flex-col justify-between p-5 h-screen sticky top-0">
       <div className="space-y-8">
-        {/* Logo MatchAdemic */}
-        <div className="flex items-center gap-3 px-2">
-          <div className="w-10 h-10 rounded-xl bg-[#7C9A82] flex items-center justify-center text-white shadow-md shadow-[#7C9A82]/20">
-            <GraduationCap className="w-6 h-6" />
+        {/* Logo MatchAdemic Baru */}
+        <Link href="/" className="flex items-center gap-3 px-2 group">
+          <div className="w-10 h-10 rounded-xl bg-[#5F7A65]/10 border border-[#5F7A65]/20 flex items-center justify-center shrink-0 group-hover:bg-[#5F7A65]/15 transition-colors">
+            <MatchAdemicIcon className="w-7 h-6" />
           </div>
           <div>
             <h2 className="font-bold text-lg tracking-tight text-slate-900 leading-none">
               MatchAdemic
             </h2>
-            <span className="text-[10px] text-[#7C9A82] font-semibold tracking-wider uppercase">
+            <span className="text-[10px] text-[#5F7A65] font-semibold tracking-wider uppercase">
               Portal Dosen
             </span>
           </div>
-        </div>
+        </Link>
 
         {/* Nav Items */}
         <nav className="space-y-1.5">
@@ -111,7 +113,7 @@ export function LecturerSidebar({ lecturer }: LecturerSidebarProps) {
         </nav>
       </div>
 
-      {/* Bottom Profile Card + Popover Menu (Senada dengan Sidebar Mahasiswa) */}
+      {/* Bottom Profile Card + Popover Menu */}
       <div ref={menuRef} className="relative">
         {menuOpen && (
           <div className="absolute bottom-full left-0 right-0 mb-2.5 bg-white border border-slate-200/90 rounded-2xl shadow-lg shadow-slate-900/5 overflow-hidden z-30">
@@ -129,10 +131,11 @@ export function LecturerSidebar({ lecturer }: LecturerSidebarProps) {
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-medium text-rose-600 hover:bg-rose-50/70 transition-colors cursor-pointer text-left"
+              disabled={loggingOut}
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-medium text-rose-600 hover:bg-rose-50/70 transition-colors cursor-pointer text-left disabled:opacity-50"
             >
               <LogOut className="w-4 h-4 text-rose-500" />
-              <span>Keluar (Log Out)</span>
+              <span>{loggingOut ? "Keluar..." : "Keluar (Log Out)"}</span>
             </button>
           </div>
         )}

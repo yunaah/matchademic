@@ -4,8 +4,8 @@ import React, { useState, useRef, useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { logoutAction } from "@/app/actions/auth"
-import { 
-  GraduationCap, 
+import { MatchAdemicIcon } from "@/components/MatchAdemicLogo"
+import {  
   LayoutDashboard, 
   BookOpen, 
   Trophy, 
@@ -61,15 +61,19 @@ export function Sidebar({ user }: SidebarProps) {
     <aside className="w-64 bg-white border-r border-slate-200 hidden md:flex flex-col justify-between p-5 h-screen sticky top-0">
       <div className="space-y-8">
         {/* Logo MatchAdemic */}
-        <div className="flex items-center gap-3 px-2">
-          <div className="w-10 h-10 rounded-xl bg-[#7C9A82] flex items-center justify-center text-white shadow-md shadow-[#7C9A82]/20">
-            <GraduationCap className="w-6 h-6" />
+        <Link href="/" className="flex items-center gap-3 px-2 group">
+          <div className="w-10 h-10 rounded-xl bg-[#5F7A65]/10 border border-[#5F7A65]/20 flex items-center justify-center shrink-0 group-hover:bg-[#5F7A65]/15 transition-colors">
+            <MatchAdemicIcon className="w-7 h-6" />
           </div>
           <div>
-            <h2 className="font-bold text-lg tracking-tight text-slate-900 leading-none">MatchAdemic</h2>
-            <span className="text-[10px] text-[#7C9A82] font-semibold tracking-wider uppercase">Research & Team Hub</span>
+            <h2 className="font-bold text-lg tracking-tight text-slate-900 leading-none">
+              MatchAdemic
+            </h2>
+            <span className="text-[10px] text-[#5F7A65] font-semibold tracking-wider uppercase">
+              Research & Team Hub
+            </span>
           </div>
-        </div>
+        </Link>
 
         {/* Nav Items */}
         <nav className="space-y-1.5">

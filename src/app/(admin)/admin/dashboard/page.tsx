@@ -7,7 +7,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import {
   ShieldCheck,
-  GraduationCap,
   FolderKanban,
   FileCheck2,
   Clock,
@@ -17,6 +16,7 @@ import {
   CheckCircle2,
   FileText,
   Sparkles,
+  GraduationCap,
 } from "lucide-react"
 
 export default async function AdminDashboardPage() {

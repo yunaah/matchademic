@@ -2,9 +2,9 @@
 
 import React, { useState, useRef, useEffect } from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
+import { MatchAdemicIcon } from "@/components/MatchAdemicLogo"
 import {
-  GraduationCap,
   LayoutGrid,
   UserCheck,
   FolderKanban,
@@ -25,8 +25,8 @@ export function AdminSidebar({
   pendingLecturerCount = 0,
 }: AdminSidebarProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -71,12 +71,17 @@ export function AdminSidebar({
   ]
 
   async function handleLogout() {
+    if (loggingOut) return
+    setLoggingOut(true)
+    setMenuOpen(false)
+
     try {
       await fetch("/api/auth/logout", { method: "POST" })
-    } finally {
-      router.push("/login")
-      router.refresh()
+    } catch {
+      // Tetap lanjutkan redirect
     }
+
+    window.location.href = "/login"
   }
 
   const initials = userName
@@ -87,27 +92,25 @@ export function AdminSidebar({
     .toUpperCase()
 
   return (
-    <aside className="w-60 bg-[#FAF9F6] border-r border-slate-200/70 min-h-screen flex flex-col justify-between shrink-0 sticky top-0 h-screen">
-      <div>
-        {/* LOGO SELARA DENGAN PORTAL DOSEN & MAHASISWA */}
-        <div className="px-5 pt-6 pb-5">
-          <Link href="/admin/dashboard" className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#5F7A65] text-white flex items-center justify-center shadow-sm shadow-[#5F7A65]/20 shrink-0">
-              <GraduationCap className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="font-bold text-slate-900 tracking-tight text-base block leading-tight">
-                MatchAdemic
-              </span>
-              <span className="text-[10px] font-medium uppercase tracking-widest text-slate-400 block">
-                PORTAL ADMIN
-              </span>
-            </div>
-          </Link>
-        </div>
+    <aside className="w-64 bg-white border-r border-slate-200 hidden md:flex flex-col justify-between p-5 h-screen sticky top-0">
+      <div className="space-y-8">
+        {/* Logo MatchAdemic */}
+        <Link href="/" className="flex items-center gap-3 px-1 group">
+          <div className="w-10 h-10 rounded-xl bg-[#5F7A65]/10 border border-[#5F7A65]/20 flex items-center justify-center shrink-0 group-hover:bg-[#5F7A65]/15 transition-colors">
+            <MatchAdemicIcon className="w-7 h-6" />
+          </div>
+          <div>
+            <h2 className="font-bold text-lg tracking-tight text-slate-900 leading-none">
+              MatchAdemic
+            </h2>
+            <span className="text-[10px] text-[#5F7A65] font-semibold tracking-wider uppercase">
+              Portal Admin
+            </span>
+          </div>
+        </Link>
 
-        {/* NAVIGATION */}
-        <nav className="px-3 space-y-1">
+        {/* NAVIGATION (tanpa px-3 dobel agar sejajar dengan logo) */}
+        <nav className="space-y-1.5">
           {navItems.map((item) => {
             const Icon = item.icon
             const isActive = pathname.startsWith(item.matchPrefix)
@@ -116,10 +119,10 @@ export function AdminSidebar({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                   isActive
                     ? "bg-[#5F7A65] text-white shadow-sm shadow-[#5F7A65]/15"
-                    : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -149,15 +152,17 @@ export function AdminSidebar({
       </div>
 
       {/* USER PROFILE & LOGOUT */}
-      <div className="p-3 border-t border-slate-200/70 relative" ref={menuRef}>
+      <div className="pt-3 border-t border-slate-200/70 relative" ref={menuRef}>
         {menuOpen && (
-          <div className="absolute bottom-16 left-3 right-3 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150">
+          <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150">
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+              disabled={loggingOut}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
             >
-              <LogOut className="w-3.5 h-3.5" /> Keluar dari Akun
+              <LogOut className="w-3.5 h-3.5" />
+              {loggingOut ? "Keluar..." : "Keluar (Log Out)"}
             </button>
           </div>
         )}
@@ -165,7 +170,7 @@ export function AdminSidebar({
         <button
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-slate-200/50 transition-colors text-left cursor-pointer"
+          className="w-full flex items-center justify-between gap-2 p-2.5 rounded-xl hover:bg-slate-100 transition-colors text-left cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-full bg-[#5F7A65] text-white font-bold text-xs flex items-center justify-center shrink-0">

@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server"
+import { cookies } from "next/headers"
+import { mkdir, writeFile } from "node:fs/promises"
+import path from "node:path"
 
 // Ambil daftar model Flash stabil (hindari model preview/experimental yang limitnya 0)
 async function getStableFlashModels(apiKey: string): Promise<string[]> {
@@ -45,6 +48,9 @@ export async function POST(req: Request) {
       )
     }
 
+    const cookieStore = await cookies()
+    const userId = cookieStore.get("matchademic_user_id")?.value
+
     const formData = await req.formData()
     const file = formData.get("file") as File | null
 
@@ -55,11 +61,24 @@ export async function POST(req: Request) {
       )
     }
 
+    const arrayBuffer = await file.arrayBuffer()
+    const buffer = Buffer.from(arrayBuffer)
+
+    // Simpan file fisik PDF ke public/uploads agar bisa dibuka/diunduh
+    const uploadDir = path.join(process.cwd(), "public", "uploads")
+    await mkdir(uploadDir, { recursive: true })
+
+    // Pertahankan nama asli file (dibersihkan hanya jika ada karakter ilegal path)
+    const safeFileName = path.basename(file.name).replace(/\s+/g, "_")
+    const filePath = path.join(uploadDir, safeFileName)
+
+    await writeFile(filePath, buffer)
+    const resumeUrl = `/uploads/${safeFileName}`
+
     const candidateModels = await getStableFlashModels(apiKey)
     console.log("Daftar kandidat model stabil:", candidateModels)
 
-    const arrayBuffer = await file.arrayBuffer()
-    const base64Pdf = Buffer.from(arrayBuffer).toString("base64")
+    const base64Pdf = buffer.toString("base64")
 
     const payload = JSON.stringify({
       contents: [
@@ -109,6 +128,7 @@ export async function POST(req: Request) {
         if (rawText) {
           const parsed = JSON.parse(rawText)
           return NextResponse.json({
+            resumeUrl,
             skills: Array.isArray(parsed.skills) ? parsed.skills : [],
             summary: parsed.summary || "",
             rawExperienceText: parsed.rawExperienceText || "",
