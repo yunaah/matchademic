@@ -9,6 +9,7 @@ import {
   UserCheck,
   FolderKanban,
   Users,
+  Settings,
   LogOut,
   ChevronsUpDown,
 } from "lucide-react"
@@ -109,7 +110,7 @@ export function AdminSidebar({
           </div>
         </Link>
 
-        {/* NAVIGATION (tanpa px-3 dobel agar sejajar dengan logo) */}
+        {/* NAVIGATION */}
         <nav className="space-y-1.5">
           {navItems.map((item) => {
             const Icon = item.icon
@@ -151,10 +152,21 @@ export function AdminSidebar({
         </nav>
       </div>
 
-      {/* USER PROFILE & LOGOUT */}
+      {/* USER PROFILE, PENGATURAN AKUN & LOGOUT */}
       <div className="pt-3 border-t border-slate-200/70 relative" ref={menuRef}>
         {menuOpen && (
           <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150">
+            <Link
+              href="/settings"
+              onClick={() => setMenuOpen(false)}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-[#5F7A65] rounded-lg transition-colors"
+            >
+              <Settings className="w-3.5 h-3.5 text-[#5F7A65]" />
+              <span>Pengaturan Akun</span>
+            </Link>
+
+            <div className="my-1 border-t border-slate-100" />
+
             <button
               type="button"
               onClick={handleLogout}
@@ -162,7 +174,7 @@ export function AdminSidebar({
               className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
             >
               <LogOut className="w-3.5 h-3.5" />
-              {loggingOut ? "Keluar..." : "Keluar (Log Out)"}
+              <span>{loggingOut ? "Keluar..." : "Keluar (Log Out)"}</span>
             </button>
           </div>
         )}

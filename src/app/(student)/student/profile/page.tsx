@@ -1,8 +1,10 @@
 import React from "react"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
+import path from "node:path"
 import { db } from "@/lib/db"
 import { getCurrentUser } from "@/lib/auth"
+import { uploadResumePdf } from "@/lib/supabase-storage"
 import { StudentProfileForm } from "@/components/StudentProfileForm"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -68,6 +70,7 @@ export default async function StudentProfilePage({
     const removeExistingCv = formData.get("removeExistingCv") === "true"
     const approvedSummary = (formData.get("approvedSummary") as string) || ""
     const approvedRawText = (formData.get("approvedRawText") as string) || ""
+    const uploadedResumeUrl = (formData.get("resumeUrl") as string)?.trim() || ""
     const cvFile = formData.get("cvFile")
 
     if (!userId || !fullName || !email) return
@@ -85,7 +88,9 @@ export default async function StudentProfilePage({
 
     const finalSkills = deduplicateSkills(parsedRawSkills)
 
-    let resumeUrl = removeExistingCv ? null : existingProfile?.resumeUrl || null
+    let resumeUrl = removeExistingCv
+      ? null
+      : uploadedResumeUrl || existingProfile?.resumeUrl || null
     const parsedSummary = removeExistingCv
       ? null
       : approvedSummary || existingProfile?.parsedSummary || null
@@ -93,8 +98,19 @@ export default async function StudentProfilePage({
       ? null
       : approvedRawText || existingProfile?.rawCvText || null
 
-    if (cvFile instanceof File && cvFile.size > 0 && cvFile.name !== "undefined") {
-      resumeUrl = `/uploads/${cvFile.name.replace(/\s+/g, "_")}`
+    if (
+      !removeExistingCv &&
+      !uploadedResumeUrl.startsWith("http") &&
+      cvFile instanceof File &&
+      cvFile.size > 0 &&
+      cvFile.name !== "undefined"
+    ) {
+      const arrayBuffer = await cvFile.arrayBuffer()
+      const buffer = Buffer.from(arrayBuffer)
+      const cleanOriginalName = path.basename(cvFile.name).replace(/\s+/g, "_")
+      const safeFileName = `${userId}_${Date.now()}_${cleanOriginalName}`
+
+      resumeUrl = await uploadResumePdf(buffer, safeFileName)
     }
 
     await db.user.update({
@@ -196,7 +212,7 @@ export default async function StudentProfilePage({
                   <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
                     <span className="flex items-center gap-1.5 font-medium truncate">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      {profile.resumeUrl.split("/").pop()}
+                      {profile.resumeUrl.split("/").pop()?.replace(/^[0-9a-f-]+_\d+_/, "")}
                     </span>
                     <span className="text-[10px] font-semibold px-2 py-0.5 bg-white rounded border border-emerald-200 shrink-0">
                       PDF

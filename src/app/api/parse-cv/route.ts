@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
-import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
+import { uploadResumePdf } from "@/lib/supabase-storage"
 
 // Ambil daftar model Flash stabil (hindari model preview/experimental yang limitnya 0)
 async function getStableFlashModels(apiKey: string): Promise<string[]> {
@@ -64,16 +64,13 @@ export async function POST(req: Request) {
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
 
-    // Simpan file fisik PDF ke public/uploads agar bisa dibuka/diunduh
-    const uploadDir = path.join(process.cwd(), "public", "uploads")
-    await mkdir(uploadDir, { recursive: true })
+    // Pertahankan nama asli file dengan prefix agar tidak bentrok antar user
+    const cleanOriginalName = path.basename(file.name).replace(/\s+/g, "_")
+    const prefix = userId ? `${userId}_${Date.now()}` : `${Date.now()}`
+    const safeFileName = `${prefix}_${cleanOriginalName}`
 
-    // Pertahankan nama asli file (dibersihkan hanya jika ada karakter ilegal path)
-    const safeFileName = path.basename(file.name).replace(/\s+/g, "_")
-    const filePath = path.join(uploadDir, safeFileName)
-
-    await writeFile(filePath, buffer)
-    const resumeUrl = `/uploads/${safeFileName}`
+    // Upload ke Supabase Storage (fallback otomatis ke public/uploads jika env belum diset)
+    const resumeUrl = await uploadResumePdf(buffer, safeFileName)
 
     const candidateModels = await getStableFlashModels(apiKey)
     console.log("Daftar kandidat model stabil:", candidateModels)

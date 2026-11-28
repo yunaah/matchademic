@@ -106,9 +106,18 @@ function LoginFormContent() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">
-                Password
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700">
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-semibold text-[#5F7A65] hover:underline"
+                >
+                  Lupa password?
+                </Link>
+              </div>
+
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}

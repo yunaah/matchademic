@@ -5,16 +5,17 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { logoutAction } from "@/app/actions/auth"
 import { MatchAdemicIcon } from "@/components/MatchAdemicLogo"
-import {  
-  LayoutDashboard, 
-  BookOpen, 
-  Trophy, 
-  Briefcase, 
-  Sparkles, 
+import {
+  LayoutDashboard,
+  BookOpen,
+  Trophy,
+  Briefcase,
+  Sparkles,
   Users,
   User,
+  Settings,
   LogOut,
-  ChevronUp
+  ChevronUp,
 } from "lucide-react"
 
 interface SidebarProps {
@@ -49,7 +50,6 @@ export function Sidebar({ user }: SidebarProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  // Buat inisial otomatis dari nama lengkap (misal: "Yuna Dhuha" -> "YD")
   const initials = user.fullName
     .split(" ")
     .map((n) => n[0])
@@ -113,7 +113,20 @@ export function Sidebar({ user }: SidebarProps) {
               }`}
             >
               <User className="w-4 h-4 text-[#5F7A65]" />
-              Profil
+              <span>Profil</span>
+            </Link>
+
+            <Link
+              href="/settings"
+              onClick={() => setIsProfileOpen(false)}
+              className={`flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium transition-colors ${
+                pathname === "/settings"
+                  ? "bg-[#7C9A82]/10 text-[#5F7A65] font-semibold"
+                  : "text-slate-700 hover:bg-slate-50 hover:text-[#5F7A65]"
+              }`}
+            >
+              <Settings className="w-4 h-4 text-[#5F7A65]" />
+              <span>Pengaturan Akun</span>
             </Link>
 
             <div className="my-1 border-t border-slate-100" />
@@ -124,7 +137,7 @@ export function Sidebar({ user }: SidebarProps) {
                 className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors text-left cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
-                Keluar (Log Out)
+                <span>Keluar (Log Out)</span>
               </button>
             </form>
           </div>

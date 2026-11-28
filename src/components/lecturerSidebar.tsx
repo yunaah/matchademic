@@ -9,6 +9,7 @@ import {
   Users,
   PlusCircle,
   User,
+  Settings,
   LogOut,
   ChevronDown,
   ChevronUp,
@@ -127,6 +128,15 @@ export function LecturerSidebar({ lecturer }: LecturerSidebarProps) {
             </Link>
 
             <div className="border-t border-slate-100" />
+
+            <Link
+              href="/settings"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-3 px-4 py-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              <Settings className="w-4 h-4 text-[#5F7A65]" />
+              <span>Pengaturan Akun</span>
+            </Link>
 
             <button
               type="button"
