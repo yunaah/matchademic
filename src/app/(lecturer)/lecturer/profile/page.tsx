@@ -52,7 +52,7 @@ export default async function LecturerProfilePage({
     const fullName = (formData.get("fullName") as string)?.trim()
     const department = (formData.get("department") as string)?.trim() || null
     const institution =
-      (formData.get("institution") as string)?.trim() || "Universitas Sumatera Utara"
+      (formData.get("institution") as string)?.trim() || null
     const nip = (formData.get("nip") as string)?.trim() || null
     const bio = (formData.get("bio") as string)?.trim() || null
 
@@ -148,7 +148,7 @@ export default async function LecturerProfilePage({
           <div>
             <h2 className="text-base font-bold text-slate-900">{currentUser.fullName}</h2>
             <p className="text-xs text-slate-500">
-              {currentUser.department || "Program Studi Belum Diatur"} &bull; {currentUser.institution}
+              {currentUser.department || "Program Studi Belum Diatur"} &bull; {currentUser.institution || "Institusi Belum Diatur"}
             </p>
             {currentUser.lecturerProfile?.nip && (
               <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
@@ -246,7 +246,8 @@ export default async function LecturerProfilePage({
                 <Input
                   id="institution"
                   name="institution"
-                  defaultValue={currentUser.institution}
+                  defaultValue={currentUser.institution || ""}
+                  placeholder="Contoh: Universitas Sumatera Utara"
                   className="text-xs border-slate-200 focus-visible:ring-[#5F7A65]"
                 />
               </div>

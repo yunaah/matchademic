@@ -188,7 +188,7 @@ export default async function StudentProfilePage({
               <h2 className="text-lg font-bold text-slate-900">{student.fullName}</h2>
               <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
                 <GraduationCap className="w-3.5 h-3.5 text-[#5F7A65]" />
-                {student.department || "Teknologi Informasi"} • {student.institution}
+                {student.department || "Jurusan belum diisi"} • {student.institution}
               </p>
 
               <div className="grid grid-cols-2 gap-3 mt-5 pt-5 border-t border-slate-100">

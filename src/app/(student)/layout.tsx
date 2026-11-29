@@ -20,7 +20,7 @@ export default async function StudentLayout({
         user={{
           fullName: user.fullName,
           department: user.department,
-          institution: user.institution,
+          institution: user.institution || "",
         }}
       />
       <main className="flex-1 overflow-y-auto">{children}</main>

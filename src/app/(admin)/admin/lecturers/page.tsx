@@ -29,7 +29,7 @@ export default async function AdminLecturersPage({
     orderBy: [{ isVerified: "asc" }, { user: { createdAt: "desc" } }],
   })
 
-  const serialized = lecturers.map((l) => ({
+const serialized = lecturers.map((l) => ({
     id: l.id,
     nip: l.nip,
     department: l.department,
@@ -39,7 +39,7 @@ export default async function AdminLecturersPage({
       fullName: l.user.fullName,
       email: l.user.email,
       department: l.user.department,
-      institution: l.user.institution,
+      institution: l.user.institution || "",
       postedProjectsCount: l.user.postedProjects.length,
     },
   }))

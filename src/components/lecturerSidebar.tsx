@@ -30,9 +30,11 @@ export function LecturerSidebar({ lecturer }: LecturerSidebarProps) {
   const menuRef = useRef<HTMLDivElement>(null)
 
   const displayName = lecturer?.fullName || "Dosen Peneliti"
-  const subText = lecturer?.department
-    ? `${lecturer.department} (${lecturer.institution || "USU"})`
-    : lecturer?.institution || "Universitas Sumatera Utara"
+    const subText = lecturer?.department
+      ? lecturer.institution
+        ? `${lecturer.department} (${lecturer.institution})`
+        : lecturer.department
+      : lecturer?.institution || "Institusi Belum Diatur"
 
   const initials =
     displayName

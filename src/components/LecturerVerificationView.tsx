@@ -30,7 +30,7 @@ export function LecturerVerificationView({ initialData }: LecturerVerificationPr
   const [fullName, setFullName] = useState(initialData.fullName)
   const [nip, setNip] = useState(initialData.nip)
   const [institution, setInstitution] = useState(
-    initialData.institution || "Universitas Sumatera Utara"
+    initialData.institution || ""
   )
   const [department, setDepartment] = useState(initialData.department)
 

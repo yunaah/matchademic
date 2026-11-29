@@ -61,7 +61,7 @@ export default async function CreateResearchPage({
     const fieldCategory =
       categorySelect === "__CUSTOM__"
         ? customCategory || "Umum"
-        : categorySelect || "Teknologi Informasi"
+        : categorySelect || "Umum"
 
     const tags = [categoryField, ...requirements.slice(0, 3)].filter(Boolean)
 
@@ -154,7 +154,7 @@ export default async function CreateResearchPage({
             </div>
 
             <CategoryFieldSelect
-              defaultValue={existingProject?.tags[0] || "Teknologi Informasi"}
+              defaultValue={existingProject?.tags[0] || "Umum"}
             />
 
             <div className="space-y-2">

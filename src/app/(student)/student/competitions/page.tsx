@@ -141,7 +141,7 @@ export default async function CompetitionsListPage() {
       openForBeginners: p.openForBeginners,
       status: p.status,
       authorName: p.author.fullName,
-      authorInstitution: p.author.institution,
+      authorInstitution: p.author.institution || "",
       applicantCount: acceptedCount,
       totalApplicantsCount: p.applications.length,
       isOwner: p.authorId === user.id,

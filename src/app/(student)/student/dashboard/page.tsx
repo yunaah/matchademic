@@ -184,7 +184,10 @@ export default async function DashboardPage() {
         maxApplicants: p.maxApplicants,
         openForBeginners: p.openForBeginners,
         status: p.status,
-        author: p.author,
+        author: {
+          fullName: p.author.fullName,
+          institution: p.author.institution || "",
+        },
         isOwner: p.authorId === user.id,
         acceptedCount,
         totalApplicantsCount: p.applications.length,

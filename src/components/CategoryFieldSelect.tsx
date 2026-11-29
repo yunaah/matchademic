@@ -15,7 +15,7 @@ export const DEFAULT_RESEARCH_CATEGORIES = [
 const CUSTOM_OPTION_VALUE = "__CUSTOM__"
 
 export function CategoryFieldSelect({
-  defaultValue = "Teknologi Informasi",
+  defaultValue = "Umum",
 }: {
   defaultValue?: string
 }) {

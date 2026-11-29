@@ -270,11 +270,11 @@ export default async function LecturerApplicantsPage({ searchParams }: Props) {
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                                  <GraduationCap className="w-3.5 h-3.5" />{" "}
-                                  {app.applicant.department || "Teknologi Informasi"} •{" "}
-                                  {app.applicant.institution}
-                                </p>
+                                  <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                                    <GraduationCap className="w-3.5 h-3.5" />{" "}
+                                    {app.applicant.department || "Program Studi Belum Diatur"}
+                                    {app.applicant.institution ? ` • ${app.applicant.institution}` : ""}
+                                  </p>
                               </div>
                             </div>
 

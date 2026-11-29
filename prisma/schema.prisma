@@ -48,8 +48,8 @@ model User {
   fullName    String
   role        Role     @default(STUDENT)
   avatarUrl   String?
-  institution String   @default("Universitas Sumatera Utara")
-  department  String?  // Contoh: Teknologi Informasi
+  institution String?   
+  department  String?  
   bio         String?  @db.Text
   
   // Relasi Profil

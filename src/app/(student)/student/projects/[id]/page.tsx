@@ -261,7 +261,7 @@ export default async function ProjectDetailPage({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-[#A3BEA8]" />
-                {project.author.department || "Teknologi Informasi"} • {project.author.institution}
+                {project.author.department || "Program Studi Belum Diatur"} • {project.author.institution || "Institusi Belum Diatur"}
               </span>
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#E1EADF]">
                 <Users className="w-3.5 h-3.5 text-[#A3BEA8]" />
@@ -347,8 +347,8 @@ export default async function ProjectDetailPage({
               <div className="space-y-1">
                 <p className="text-sm font-bold text-slate-900">{project.author.fullName}</p>
                 <p className="text-xs text-slate-500">
-                  {project.author.department || "Fakultas Ilmu Komputer dan Teknologi Informasi"} •{" "}
-                  {project.author.institution}
+                  {project.author.department || "Program Studi Belum Diatur"}
+                  {project.author.institution ? ` • ${project.author.institution}` : ""}
                 </p>
                 {project.author.bio && (
                   <p className="text-xs text-slate-600 leading-relaxed pt-2">

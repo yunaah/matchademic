@@ -46,7 +46,7 @@ interface StudentProfileFormProps {
     id: string
     fullName: string
     email: string
-    institution: string
+    institution: string | null
     department: string | null
     bio: string | null
   }
@@ -68,7 +68,6 @@ interface AiExtractionResult {
 }
 
 export function StudentProfileForm({ student, profile, action }: StudentProfileFormProps) {
-  // Daftar skill resmi yang akan disimpan ke database (otomatis anti-duplikat)
   const [skills, setSkills] = useState<string[]>(() =>
     deduplicateSkills(profile?.parsedSkills || [])
   )
@@ -77,17 +76,21 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
 
   // State file CV
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [uploadedResumeUrl, setUploadedResumeUrl] = useState<string>(profile?.resumeUrl || "")
   const [removeExistingCv, setRemoveExistingCv] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // State AI Extraction & Staging Approval
+  // State AI Extraction & Feedback
   const [isParsingAi, setIsParsingAi] = useState(false)
   const [aiError, setAiError] = useState<string | null>(null)
+  const [aiSuccessNotice, setAiSuccessNotice] = useState<string | null>(null)
   const [aiDraft, setAiDraft] = useState<AiExtractionResult | null>(null)
   const [approvedSummary, setApprovedSummary] = useState<string>(profile?.parsedSummary || "")
   const [approvedRawText, setApprovedRawText] = useState<string>(profile?.rawCvText || "")
 
+  // State Simpan Profil
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [saveSuccessNotice, setSaveSuccessNotice] = useState(false)
 
   const isSkillAlreadyExists = (candidate: string, list: string[] = skills) => {
     const key = normalizeSkillKey(candidate)
@@ -128,6 +131,8 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
     setSelectedFile(file)
     setAiDraft(null)
     setAiError(null)
+    setAiSuccessNotice(null)
+    setSaveSuccessNotice(false)
     if (file) {
       setRemoveExistingCv(false)
     }
@@ -137,6 +142,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
     setSelectedFile(null)
     setAiDraft(null)
     setAiError(null)
+    setAiSuccessNotice(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
     }
@@ -144,17 +150,19 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
 
   const handleRemoveExistingCv = () => {
     setRemoveExistingCv(true)
+    setUploadedResumeUrl("")
     setApprovedSummary("")
     setApprovedRawText("")
+    setAiSuccessNotice(null)
     handleClearSelectedFile()
   }
 
-  // Jalankan ekstraksi AI langsung dari browser ke /api/parse-cv
   const handleExtractWithAi = async () => {
     if (!selectedFile) return
 
     setIsParsingAi(true)
     setAiError(null)
+    setAiSuccessNotice(null)
     setAiDraft(null)
 
     try {
@@ -172,11 +180,19 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
         return
       }
 
+      if (data.resumeUrl) {
+        setUploadedResumeUrl(data.resumeUrl)
+      }
+
+      const extractedSkills = deduplicateSkills(data.skills || [])
       setAiDraft({
-        skills: deduplicateSkills(data.skills || []),
+        skills: extractedSkills,
         summary: data.summary || "",
         rawExperienceText: data.rawExperienceText || "",
       })
+      setAiSuccessNotice(
+        `CV berhasil diunggah & dianalisis AI (${extractedSkills.length} keahlian ditemukan). Tinjau hasil di bawah lalu klik "Simpan Perubahan Profil".`
+      )
     } catch {
       setAiError("Terjadi kesalahan jaringan saat menghubungi layanan AI.")
     } finally {
@@ -184,7 +200,6 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
     }
   }
 
-  // Approve satu skill dari kotak AI Draft
   const handleApproveSingleSkill = (skill: string) => {
     handleAddSkill(skill)
     if (aiDraft) {
@@ -196,22 +211,27 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
     }
   }
 
-  // Approve semua hasil bacaan AI (Skill + Ringkasan) tanpa duplikat
   const handleApproveAllAi = () => {
     if (!aiDraft) return
     setSkills((prev) => deduplicateSkills([...prev, ...aiDraft.skills]))
     if (aiDraft.summary) setApprovedSummary(aiDraft.summary)
     if (aiDraft.rawExperienceText) setApprovedRawText(aiDraft.rawExperienceText)
     setAiDraft(null)
+    setAiSuccessNotice(
+      "Semua keahlian & ringkasan AI telah ditambahkan! Jangan lupa klik \"Simpan Perubahan Profil\" di bagian bawah."
+    )
   }
 
   return (
     <form
       action={async (formData) => {
         setIsSubmitting(true)
+        setSaveSuccessNotice(false)
         try {
           await action(formData)
           setSelectedFile(null)
+          setAiSuccessNotice(null)
+          setSaveSuccessNotice(true)
           if (fileInputRef.current) fileInputRef.current.value = ""
         } finally {
           setIsSubmitting(false)
@@ -224,6 +244,26 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
       <input type="hidden" name="removeExistingCv" value={removeExistingCv ? "true" : "false"} />
       <input type="hidden" name="approvedSummary" value={approvedSummary} />
       <input type="hidden" name="approvedRawText" value={approvedRawText} />
+      <input type="hidden" name="resumeUrl" value={removeExistingCv ? "" : uploadedResumeUrl} />
+
+      {/* NOTIFIKASI BERHASIL SIMPAN PROFIL */}
+      {saveSuccessNotice && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs flex items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-semibold">
+              Perubahan profil dan dokumen CV berhasil disimpan ke database!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSaveSuccessNotice(false)}
+            className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* DATA AKADEMIK */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -261,7 +301,8 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
           <Input
             id="institution"
             name="institution"
-            defaultValue={student.institution}
+            defaultValue={student.institution || ""}
+            placeholder="Contoh: Universitas Sumatera Utara"
             required
             className="text-xs border-slate-200 focus-visible:ring-[#5F7A65]"
           />
@@ -274,7 +315,8 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
           <Input
             id="department"
             name="department"
-            defaultValue={student.department || "Teknologi Informasi"}
+            defaultValue={student.department || ""}
+            placeholder="Contoh: Teknologi Informasi"
             required
             className="text-xs border-slate-200 focus-visible:ring-[#5F7A65]"
           />
@@ -353,7 +395,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
               >
                 {isParsingAi ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> AI Membaca CV...
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Mengunggah &amp; Analisis AI...
                   </>
                 ) : (
                   <>
@@ -364,13 +406,32 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
 
               <button
                 type="button"
+                disabled={isParsingAi}
                 onClick={handleClearSelectedFile}
                 title="Hapus file yang dipilih"
-                className="p-1.5 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                className="p-1.5 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
+          </div>
+        )}
+
+        {/* INDIKATOR PROSES UPLOAD & PARSING AI */}
+        {isParsingAi && (
+          <div className="p-3 rounded-lg bg-[#5F7A65]/10 border border-[#5F7A65]/30 text-xs text-[#3E5041] flex items-center gap-2.5">
+            <Loader2 className="w-4 h-4 animate-spin text-[#5F7A65] shrink-0" />
+            <span>
+              Sedang mengunggah file CV ke cloud dan mengekstrak keahlian dengan Gemini AI, mohon tunggu beberapa detik...
+            </span>
+          </div>
+        )}
+
+        {/* INDIKATOR BERHASIL UPLOAD / EKSTRAKSI AI */}
+        {aiSuccessNotice && !isParsingAi && (
+          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <span>{aiSuccessNotice}</span>
           </div>
         )}
 
@@ -380,7 +441,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
             <div className="flex items-center gap-2 min-w-0">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span className="truncate font-medium">
-                {profile.resumeUrl.split("/").pop()}
+                {profile.resumeUrl.split("/").pop()?.replace(/^[0-9a-f-]+_\d+_/, "")}
               </span>
             </div>
             <button
@@ -412,7 +473,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
           </div>
         )}
 
-        {/* KOTAK HASIL PEMBACAAN AI (MENUNGGU PERSETUJUAN USER) */}
+        {/* KOTAK HASIL PEMBACAAN AI */}
         {aiDraft && (
           <div className="p-4 rounded-xl bg-white border-2 border-[#7C9A82]/60 shadow-sm space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
@@ -446,7 +507,6 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
               </div>
             </div>
 
-            {/* Ringkasan Terdeteksi */}
             {aiDraft.summary && (
               <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px] text-slate-600 leading-relaxed">
                 <strong className="text-slate-800 block mb-0.5">Ringkasan Profil Terdeteksi:</strong>
@@ -454,7 +514,6 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
               </div>
             )}
 
-            {/* Skill Terdeteksi */}
             <div className="space-y-1.5">
               <p className="text-[11px] font-semibold text-slate-700">
                 Keahlian Ditemukan ({aiDraft.skills.length}):
@@ -495,7 +554,7 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
         )}
       </div>
 
-      {/* DAFTAR KEAHLIAN TERDAFTAR (BISA TAMBAH & HAPUS) */}
+      {/* DAFTAR KEAHLIAN TERDAFTAR */}
       <div className="space-y-3">
         <label htmlFor="skillInput" className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
           <Award className="w-3.5 h-3.5 text-[#5F7A65]" />
@@ -559,12 +618,12 @@ export function StudentProfileForm({ student, profile, action }: StudentProfileF
       <div className="pt-2 flex justify-end">
         <Button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isParsingAi}
           className="bg-[#5F7A65] hover:bg-[#4D6452] text-white text-xs font-semibold px-6 gap-2 shadow-sm shadow-[#5F7A65]/20 cursor-pointer"
         >
           {isSubmitting ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin" /> Menyimpan...
+              <Loader2 className="w-4 h-4 animate-spin" /> Menyimpan ke Database...
             </>
           ) : (
             <>

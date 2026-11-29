@@ -1,10 +1,13 @@
 import type { Metadata } from "next"
-import { Plus_Jakarta_Sans } from "next/font/google" // atau Inter
+import { Suspense } from "react"
+import { Plus_Jakarta_Sans } from "next/font/google"
+import { NavigationProgress } from "@/components/NavigationProgress"
 import "./globals.css"
+import { GlobalFormFeedback } from "@/components/GlobalFormFeedback"
 
-const jakarta = Plus_Jakarta_Sans({ 
+const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"]
+  weight: ["400", "500", "600", "700", "800"],
 })
 
 export const metadata: Metadata = {
@@ -20,6 +23,10 @@ export default function RootLayout({
   return (
     <html lang="id">
       <body className={`${jakarta.className} antialiased bg-[#F8FAFC]`}>
+        <Suspense fallback={null}>
+          <NavigationProgress />
+          <GlobalFormFeedback />
+        </Suspense>
         {children}
       </body>
     </html>

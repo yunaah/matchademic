@@ -251,7 +251,7 @@ export default async function LecturerDashboardPage({
                     <CardHeader className="space-y-3 pb-3">
                       <div className="flex justify-between items-center gap-2">
                         <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#7C9A82]/15 text-[#4D6452]">
-                          🔬 {project.tags[0] || "Teknologi Informasi"}
+                          🔬 {project.tags[0] || "Topik Riset"}
                         </span>
                         <span
                           className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${

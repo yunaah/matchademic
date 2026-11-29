@@ -86,7 +86,8 @@ export async function GET(request: NextRequest) {
           fullName,
           role,
           avatarUrl: profile.picture || null,
-          institution: "Universitas Sumatera Utara",
+          institution: "",
+          department: "",
           ...(role === "STUDENT"
             ? {
                 studentProfile: {
@@ -98,7 +99,7 @@ export async function GET(request: NextRequest) {
             : {
                 lecturerProfile: {
                   create: {
-                    institution: "Universitas Sumatera Utara",
+                    institution: "",
                     isVerified: false,
                   },
                 },

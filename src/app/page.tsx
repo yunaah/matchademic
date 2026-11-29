@@ -1,6 +1,7 @@
 import React from "react"
 import Link from "next/link"
 import { db } from "@/lib/db"
+import { unstable_cache } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { MatchAdemicLogo } from "@/components/MatchAdemicLogo"
 import {
@@ -16,6 +17,25 @@ import {
 } from "lucide-react"
 
 export const dynamic = "force-dynamic"
+
+const getCachedLandingStats = unstable_cache(
+  async () => {
+    const [openProjectsCount, verifiedLecturersCount, studentsCount] =
+      await Promise.all([
+        db.project.count({ where: { status: "OPEN" } }),
+        db.lecturerProfile.count({ where: { isVerified: true } }),
+        db.user.count({ where: { role: "STUDENT" } }),
+      ])
+
+    return {
+      openProjectsCount,
+      verifiedLecturersCount,
+      studentsCount,
+    }
+  },
+  ["landing-page-stats"],
+  { revalidate: 60 }
+)
 
 export default async function LandingPage() {
   let currentUser = null

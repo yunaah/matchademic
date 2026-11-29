@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
                 create: {
                   isVerified: false,
                   department,
-                  institution: "Universitas Sumatera Utara",
+                  institution: "null",
                 },
               },
             }

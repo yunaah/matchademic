@@ -18,6 +18,7 @@ import {
   UserCheck,
   FileWarning,
   Upload,
+  Lock,
 } from "lucide-react"
 
 function calculateSkillMatchScore(
@@ -62,7 +63,6 @@ export default async function AIMatcherPage() {
     redirect("/login")
   }
 
-  // Server Action: Lamar Riset / Gabung Tim langsung dari hasil AI Matcher
   async function applyFromMatcherAction(formData: FormData) {
     "use server"
 
@@ -128,7 +128,6 @@ export default async function AIMatcherPage() {
   const userSkills = currentUser.studentProfile?.parsedSkills || []
   const userGpa = currentUser.studentProfile?.gpa || null
 
-  // Ambil semua projek terbuka (kecuali yang dibuat oleh user sendiri)
   const allProjects = await db.project.findMany({
     where: {
       authorId: { not: currentUser.id },
@@ -152,14 +151,16 @@ export default async function AIMatcherPage() {
     },
   })
 
-  // Hitung skor kecocokan CV user terhadap setiap lowongan
   const matchedProjects = allProjects
     .map((project) => {
-      const { score, reason, matchedSkills } = calculateSkillMatchScore(
-        userSkills,
-        project.requirements,
-        userGpa
-      )
+      const { score, reason, matchedSkills } = hasCv
+        ? calculateSkillMatchScore(userSkills, project.requirements, userGpa)
+        : {
+            score: 0,
+            reason: "Unggah dokumen CV PDF Anda terlebih dahulu untuk mengaktifkan analisis kecocokan berbasis AI.",
+            matchedSkills: [],
+          }
+
       const userApp = project.applications.find((a) => a.applicantId === currentUser.id)
       const acceptedCount = project.applications.filter((a) => a.status === "ACCEPTED").length
       const isFull = project.status === "CLOSED" || acceptedCount >= project.maxApplicants
@@ -210,7 +211,8 @@ export default async function AIMatcherPage() {
                 )}
               </div>
               <p className="text-xs text-slate-500">
-                {currentUser.department || "Mahasiswa"} • {currentUser.institution}
+                {currentUser.department || "Jurusan belum diisi"} •{" "}
+                {currentUser.institution || "Perguruan tinggi belum diisi"}
               </p>
             </div>
           </div>
@@ -236,10 +238,14 @@ export default async function AIMatcherPage() {
           </span>
 
           {!hasCv ? (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+            <div className="flex items-center gap-2.5 p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
               <FileWarning className="w-4 h-4 shrink-0 text-amber-600" />
               <span>
-                Kamu belum mengunggah CV PDF. Unggah CV di halaman Profil &amp; CV agar AI dapat mengekstrak skill dan menghitung skor kecocokan secara akurat.
+                <strong>Fitur Analisis AI Matcher Belum Aktif:</strong> Anda belum mengunggah dokumen CV (PDF). Unggah dan simpan CV di halaman{" "}
+                <Link href="/student/profile" className="underline font-bold hover:text-amber-950">
+                  Profil &amp; CV
+                </Link>{" "}
+                untuk membuka skor kecocokan dan melamar proyek.
               </span>
             </div>
           ) : userSkills.length === 0 ? (
@@ -269,7 +275,9 @@ export default async function AIMatcherPage() {
               <Lightbulb className="w-5 h-5 text-[#5F7A65]" /> Rekomendasi Teratas Buat Kamu
             </h2>
             <p className="text-xs text-slate-500">
-              Klik kartu untuk melihat detail lengkap, atau langsung lamar dalam 1-klik ({matchedProjects.length} lowongan tersedia).
+              {hasCv
+                ? `Klik kartu untuk melihat detail lengkap, atau langsung lamar dalam 1-klik (${matchedProjects.length} lowongan tersedia).`
+                : `Menampilkan ${matchedProjects.length} lowongan tersedia. Unggah CV untuk menghitung persentase kecocokan Anda.`}
             </p>
           </div>
         </div>
@@ -296,16 +304,22 @@ export default async function AIMatcherPage() {
                         {isResearch ? "Riset Dosen" : "Tim Lomba"}
                       </span>
 
-                      {/* MATCH SCORE BADGE */}
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                          project.matchScore >= 75
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
-                        }`}
-                      >
-                        <Sparkles className="w-3 h-3" /> {project.matchScore}% Match
-                      </span>
+                      {/* MATCH SCORE BADGE (TERKUNCI JIKA BELUM UPLOAD CV) */}
+                      {!hasCv ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-slate-100 text-slate-500 border-slate-200">
+                          <Lock className="w-3 h-3" /> CV Diperlukan
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                            project.matchScore >= 75
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
+                        >
+                          <Sparkles className="w-3 h-3" /> {project.matchScore}% Match
+                        </span>
+                      )}
                     </div>
 
                     <CardTitle className="text-base font-bold text-slate-900 leading-snug group-hover:text-[#5F7A65] transition-colors">
@@ -319,7 +333,9 @@ export default async function AIMatcherPage() {
 
                     <CardDescription className="text-xs text-slate-500">
                       {isResearch ? "Dosen: " : "Ketua: "} {project.author.fullName} •{" "}
-                      <span className="text-slate-400">{project.author.institution}</span>
+                      <span className="text-slate-400">
+                        {project.author.institution || "Institusi tidak dicantumkan"}
+                      </span>
                     </CardDescription>
                   </CardHeader>
 
@@ -329,7 +345,12 @@ export default async function AIMatcherPage() {
                     {/* ANALISIS KECOCOKAN AI */}
                     <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
                       <span className="font-bold text-slate-700 text-[11px] flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5F7A65]" /> Analisis AI Matcher:
+                        {hasCv ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#5F7A65]" />
+                        ) : (
+                          <Lock className="w-3.5 h-3.5 text-slate-400" />
+                        )}
+                        Analisis AI Matcher:
                       </span>
                       <p className="text-[11px] text-slate-500 leading-relaxed">
                         {project.matchReason}
@@ -342,7 +363,7 @@ export default async function AIMatcherPage() {
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {project.requirements.map((req, idx) => {
-                          const isMatched = project.matchedSkills.includes(req)
+                          const isMatched = hasCv && project.matchedSkills.includes(req)
                           return (
                             <span
                               key={idx}
@@ -394,7 +415,7 @@ export default async function AIMatcherPage() {
                           variant="outline"
                           className="w-full border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg gap-1.5 cursor-pointer"
                         >
-                          📄 Upload CV untuk Melamar
+                          📄 Upload CV untuk Aktifkan Matcher &amp; Melamar
                         </Button>
                       </Link>
                     ) : (
