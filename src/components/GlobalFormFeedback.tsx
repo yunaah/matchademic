@@ -14,8 +14,16 @@ function inferSmartToast(form: HTMLFormElement, buttonText: string) {
     }
   }
 
+  const explicitTarget = form.dataset.targetName?.trim()
+  const isProjectDetailPage = window.location.pathname.startsWith("/student/projects/")
+  const pageMainTitle = isProjectDetailPage
+    ? document.querySelector("main h1, h1")?.textContent?.trim()
+    : null
+
   const card = form.closest("[data-slot='card'], .rounded-xl, .rounded-2xl")
-  const heading = card?.querySelector("h1, h2, h3, h4, h5")?.textContent?.trim()
+  const cardHeading = card?.querySelector("h1, h2, h3, h4, h5")?.textContent?.trim()
+
+  const heading = explicitTarget || pageMainTitle || cardHeading
   const targetName = heading ? `"${heading}"` : "proyek ini"
 
   const btn = buttonText.toLowerCase()
